@@ -31,6 +31,7 @@ from .const import (
     CONF_HEART_RATE_ENTITY,
     CONF_HIGH_ACCURACY_SERVICE,
     CONF_LEGACY_NOTIFY_SERVICES,
+    CONF_LIVE_ACTIVITY,
     CONF_MAX_GPS_ACCURACY,
     CONF_MAX_SPEED,
     CONF_MIN_MOVE_DISTANCE,
@@ -53,6 +54,7 @@ from .const import (
     DEFAULT_AUTO_STOP_TIMEOUT,
     DEFAULT_BATTERY_THRESHOLD,
     DEFAULT_ELEVATION_HYSTERESIS,
+    DEFAULT_LIVE_ACTIVITY,
     DEFAULT_MAX_GPS_ACCURACY,
     DEFAULT_MAX_SPEED,
     DEFAULT_MIN_MOVE_DISTANCE,
@@ -80,6 +82,7 @@ from .const import (
     RunMode,
     RunStatus,
 )
+from .live_activity import LiveActivityConfig, LiveActivityManager
 from .metrics import REJECT_JITTER, MetricsConfig, MetricsEngine, pace_from_speed
 from .models import HistoryStats, Route, RunData, RunSummary, TrackPoint
 from .notifier import (
@@ -133,6 +136,9 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         self.engine = MetricsEngine()
         self.planner = WaypointPlanner()
         self.notifier = Notifier(hass, self.runner_name)
+        self.live_activity = LiveActivityManager(
+            hass, self.runner_name, entry.entry_id
+        )
         self.history = RunHistoryStore(hass, entry.entry_id)
         self.active_store = ActiveRunStore(hass, entry.entry_id)
 
@@ -142,6 +148,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         self.target_distance_km: float = DEFAULT_TARGET_DISTANCE
         self.waypoint_interval_m: float = DEFAULT_WAYPOINT_INTERVAL
         self.notify_enabled: bool = True
+        self.live_activity_enabled: bool = DEFAULT_LIVE_ACTIVITY
         self.high_accuracy_requested: bool = False
 
         self.routes: dict[str, Route] = {}
@@ -232,18 +239,25 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
             self._option(CONF_TRUST_WATCH_DISTANCE, False)
         )
 
+        legacy_services = [
+            service.strip().removeprefix("notify.")
+            for service in (self._option(CONF_LEGACY_NOTIFY_SERVICES, []) or [])
+            if service and service.strip()
+        ]
         self.notifier.update_targets(
             NotifyTargets(
                 follower_entities=list(self._option(CONF_FOLLOWER_ENTITIES, []) or []),
-                legacy_services=[
-                    service.strip().removeprefix("notify.")
-                    for service in (self._option(CONF_LEGACY_NOTIFY_SERVICES, []) or [])
-                    if service and service.strip()
-                ],
+                legacy_services=legacy_services,
                 runner_entity=self._option(CONF_RUNNER_NOTIFY_ENTITY, None),
                 notify_runner=bool(self._option(CONF_NOTIFY_RUNNER, True)),
             )
         )
+
+        if initial:
+            self.live_activity_enabled = bool(
+                self._option(CONF_LIVE_ACTIVITY, DEFAULT_LIVE_ACTIVITY)
+            )
+        self._apply_live_activity_config(legacy_services)
         self._load_routes()
 
         if initial:
@@ -258,6 +272,47 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
             self.waypoint_interval_m = float(
                 self._option(CONF_WAYPOINT_INTERVAL, DEFAULT_WAYPOINT_INTERVAL)
             )
+
+    def _apply_live_activity_config(self, legacy_services: list[str]) -> None:
+        """Point the live activity at every phone that can show one.
+
+        Only legacy ``notify.mobile_app_*`` services can carry the payload, so
+        the targets are the legacy follower services plus the runner's own
+        Companion service — the one already configured for high-accuracy mode.
+        """
+        services = list(legacy_services)
+        runner_service = self._option(CONF_HIGH_ACCURACY_SERVICE, None)
+        if runner_service:
+            runner_service = str(runner_service).strip().removeprefix("notify.")
+            if runner_service and runner_service not in services:
+                services.append(runner_service)
+
+        if self.live_activity_enabled and not services:
+            _LOGGER.warning(
+                "Live activity is on for %s but no legacy mobile_app notify service is"
+                " configured. Add one under Followers, or set the Companion app"
+                " service name: notify entities cannot carry a live activity",
+                self.runner_name,
+            )
+
+        self.live_activity.configure(
+            LiveActivityConfig(enabled=self.live_activity_enabled, services=services)
+        )
+
+    def set_live_activity_enabled(self, enabled: bool) -> None:
+        """Turn the live activity on or off, taking down any current one."""
+        self.live_activity_enabled = bool(enabled)
+        self._apply_live_activity_config(self.notifier.targets.legacy_services)
+        if not enabled and self.live_activity.active:
+            self.hass.async_create_task(self.live_activity.async_end())
+        elif (
+            enabled
+            and not self.live_activity.active
+            and self.status in (RunStatus.ACTIVE, RunStatus.PAUSED)
+        ):
+            # Switched on mid-run: pick the run up rather than wait for the next.
+            self.hass.async_create_task(self.live_activity.async_start(self.data))
+        self.async_set_updated_data(self._build_snapshot())
 
     async def _async_build_sources(self) -> None:
         """Create and start the configured sources."""
@@ -304,6 +359,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         if self._replay_task and not self._replay_task.done():
             self._replay_task.cancel()
         await self._async_teardown_sources()
+        await self.live_activity.async_shutdown()
         if self.status in (RunStatus.ACTIVE, RunStatus.PAUSED):
             await self._async_save_active_run(force=True)
         await super().async_shutdown()
@@ -387,6 +443,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         )
         if self.notify_enabled:
             await self.notifier.async_send(start_message(self.hass, snapshot))
+        await self.live_activity.async_start(snapshot)
         await self._async_save_active_run(force=True)
 
     async def async_pause_run(self) -> None:
@@ -399,6 +456,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         self.hass.bus.async_fire(
             EVENT_RUN_PAUSED, {"entry_id": self.entry.entry_id, "run_id": self._run_id}
         )
+        await self.live_activity.async_update(self.data, force=True)
         await self._async_save_active_run(force=True)
 
     async def async_resume_run(self) -> None:
@@ -413,6 +471,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         self.hass.bus.async_fire(
             EVENT_RUN_RESUMED, {"entry_id": self.entry.entry_id, "run_id": self._run_id}
         )
+        await self.live_activity.async_update(self.data, force=True)
         await self._async_save_active_run(force=True)
 
     async def async_toggle_pause(self) -> None:
@@ -489,6 +548,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         )
         if self.notify_enabled:
             await self.notifier.async_send(finish_message(self.hass, summary))
+        await self.live_activity.async_finish(self.data, summary)
         return summary
 
     async def _async_build_summary(self, now: datetime, reason: str) -> RunSummary:
@@ -566,6 +626,8 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         if self.status is not RunStatus.ACTIVE:
             return
 
+        await self.live_activity.async_update(snapshot)
+
         if await self._async_check_target_reached(snapshot):
             return
         await self._async_check_stall(now, snapshot)
@@ -599,11 +661,13 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
                 self._stalled = False
                 self._stall_alerted = False
                 self.async_set_updated_data(self._build_snapshot())
+                await self.live_activity.async_update(self.data, force=True)
             return
 
         if not self._stalled:
             self._stalled = True
             self.async_set_updated_data(self._build_snapshot())
+            await self.live_activity.async_update(self.data, force=True)
 
         if not self._stall_alerted:
             self._stall_alerted = True
@@ -741,6 +805,10 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
                 await self.notifier.async_send(
                     waypoint_message(self.hass, snapshot, waypoint)
                 )
+
+        # A milestone is worth a push of its own, rather than waiting out the
+        # update interval with stale numbers on the Lock Screen.
+        await self.live_activity.async_update(snapshot, force=True)
 
     # ------------------------------------------------------------- settings
 

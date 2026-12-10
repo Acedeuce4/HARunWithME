@@ -19,11 +19,13 @@
           "follower_entities": "Follower notify entities",
           "legacy_notify_services": "Legacy notify services",
           "notify_runner": "Also notify the runner",
-          "runner_notify_entity": "Runner's notify entity"
+          "runner_notify_entity": "Runner's notify entity",
+          "live_activity": "Live Activity on the Lock Screen"
         },
         "data_description": {
           "legacy_notify_services": "For setups where a phone only has a notify.mobile_app_* action and no notify entity. Enter the name without the notify. prefix.",
-          "runner_notify_entity": "Where the runner's own copy of each update goes."
+          "runner_notify_entity": "Where the runner's own copy of each update goes.",
+          "live_activity": "Pins the run to the Lock Screen and Dynamic Island on iOS 17.2+, or as a Live Update on Android 16+, showing distance, pace, heart rate and ETA as it changes. Needs a legacy notify.mobile_app_* service above, or the Companion app service name under Heart rate and extras: notify entities cannot carry it."
         }
       },
       "sources": {
@@ -104,7 +106,11 @@
           "follower_entities": "Follower notify entities",
           "legacy_notify_services": "Legacy notify services",
           "notify_runner": "Also notify the runner",
-          "runner_notify_entity": "Runner's notify entity"
+          "runner_notify_entity": "Runner's notify entity",
+          "live_activity": "Live Activity on the Lock Screen"
+        },
+        "data_description": {
+          "live_activity": "Pins the run to the Lock Screen and Dynamic Island on iOS 17.2+, or as a Live Update on Android 16+, showing distance, pace, heart rate and ETA as it changes. Needs a legacy notify.mobile_app_* service above, or the Companion app service name under Heart rate and extras: notify entities cannot carry it."
         }
       },
       "sources": {
@@ -236,6 +242,7 @@
     },
     "switch": {
       "notify_followers": { "name": "Notify followers" },
+      "live_activity": { "name": "Live activity" },
       "high_accuracy": { "name": "High accuracy tracking" }
     },
     "device_tracker": {

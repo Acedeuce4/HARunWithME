@@ -28,6 +28,7 @@ from .const import (
     CONF_HEART_RATE_ENTITY,
     CONF_HIGH_ACCURACY_SERVICE,
     CONF_LEGACY_NOTIFY_SERVICES,
+    CONF_LIVE_ACTIVITY,
     CONF_MAX_GPS_ACCURACY,
     CONF_MAX_SPEED,
     CONF_MIN_MOVE_DISTANCE,
@@ -48,6 +49,7 @@ from .const import (
     CONF_ZONE_AUTO_START,
     DEFAULT_AUTO_STOP_TIMEOUT,
     DEFAULT_BATTERY_THRESHOLD,
+    DEFAULT_LIVE_ACTIVITY,
     DEFAULT_MAX_GPS_ACCURACY,
     DEFAULT_MAX_SPEED,
     DEFAULT_MIN_MOVE_DISTANCE,
@@ -112,6 +114,7 @@ def _number(
 FOLLOWER_KEYS = (
     CONF_FOLLOWER_ENTITIES,
     CONF_LEGACY_NOTIFY_SERVICES,
+    CONF_LIVE_ACTIVITY,
     CONF_NOTIFY_RUNNER,
     CONF_RUNNER_NOTIFY_ENTITY,
 )
@@ -158,6 +161,10 @@ def _followers_schema(defaults: dict[str, Any]) -> vol.Schema:
                     "suggested_value": defaults.get(CONF_RUNNER_NOTIFY_ENTITY)
                 },
             ): NOTIFY_SELECTOR,
+            vol.Optional(
+                CONF_LIVE_ACTIVITY,
+                default=defaults.get(CONF_LIVE_ACTIVITY, DEFAULT_LIVE_ACTIVITY),
+            ): selector.BooleanSelector(),
         }
     )
 

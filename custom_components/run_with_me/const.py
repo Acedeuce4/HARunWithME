@@ -47,6 +47,7 @@ CONF_FOLLOWER_ENTITIES: Final = "follower_entities"
 CONF_LEGACY_NOTIFY_SERVICES: Final = "legacy_notify_services"
 CONF_NOTIFY_RUNNER: Final = "notify_runner"
 CONF_RUNNER_NOTIFY_ENTITY: Final = "runner_notify_entity"
+CONF_LIVE_ACTIVITY: Final = "live_activity"
 
 CONF_HEART_RATE_ENTITY: Final = "heart_rate_entity"
 CONF_CADENCE_ENTITY: Final = "cadence_entity"
@@ -97,6 +98,7 @@ DEFAULT_STALL_TIMEOUT: Final = 300  # seconds
 DEFAULT_STALL_DISTANCE: Final = 20.0  # metres
 DEFAULT_AUTO_STOP_TIMEOUT: Final = 1200  # seconds
 DEFAULT_BATTERY_THRESHOLD: Final = 15  # percent
+DEFAULT_LIVE_ACTIVITY: Final = False
 
 DEFAULT_TARGET_DISTANCE: Final = 10.0  # km
 DEFAULT_WEIGHT_KG: Final = 70.0

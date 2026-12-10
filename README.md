@@ -34,8 +34,8 @@ and your longest run.
 Also a `device_tracker` that mirrors your filtered position (so the map trail is
 clean), binary sensors for active/paused/stalled, buttons for start, pause,
 stop and lap, selects for mode and route, numbers for the target and waypoint
-interval, switches for muting followers and forcing high-accuracy GPS, and an
-image entity holding a thumbnail of your last route.
+interval, switches for muting followers, the Live Activity and high-accuracy
+GPS, and an image entity holding a thumbnail of your last route.
 
 Between runs, the run metrics read `unknown` — there is no pace when you are
 not running, and showing the last run's numbers as if they were live would be
@@ -55,6 +55,24 @@ Pace 5:12 /km · avg 5:20 /km · HR 158
 Sent at the start, at each waypoint, at halfway, in the final kilometre, and at
 the finish with the full split table. The waypoint interval scales itself: every
 1 km up to a 5 km target, 2 km up to 15 km, 5 km beyond — or set it yourself.
+
+**Live Activity on the Lock Screen**
+
+Off by default. Turn it on and the run is pinned to the Lock Screen and Dynamic
+Island on iOS, or to the top of the notification shade on Android, updating
+itself as you go:
+
+```
+Michiel · 10.0 km          ETA 14:32
+5.21 km · 5:12 /km · ♥ 158
+▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░
+```
+
+The header is fixed when the run starts — who is running and what they are
+aiming at — because the app does not allow it to change. The body carries
+distance, current pace and heart rate; the corner carries the ETA, or elapsed
+time on a free run. The progress bar appears for distance and GPX runs, which
+are the ones with a finish line. Pausing, stalling and finishing recolour it.
 
 **Safety**
 
@@ -90,7 +108,8 @@ its own entities, followers and history.
    Companion app.
 2. **Followers** — the `notify` entities that receive updates. If a phone only
    exposes a legacy `notify.mobile_app_*` action and no notify entity, put its
-   name (without the `notify.` prefix) in the legacy field instead.
+   name (without the `notify.` prefix) in the legacy field instead. This step
+   also holds the Live Activity toggle.
 3. **Heart rate and extras** — all optional: heart-rate sensor, cadence sensor,
    phone battery sensor, and your Companion app's notify service name (for
    example `mobile_app_pixel_8`), which lets RunWithMe request a fresh fix and
@@ -99,6 +118,37 @@ its own entities, followers and history.
 
 Everything else lives under **Configure** on the integration entry: run
 defaults, safety thresholds, GPS filtering, and GPX route uploads.
+
+### Turning on the Live Activity
+
+Two ways: the checkbox in the **Followers** step, or `switch.<runner>_live_activity`
+at any time — including mid-run, which picks the run up where it is rather than
+waiting for the next one. Turning it off clears the card and leaves the run
+going. It is independent of the **Notify followers** switch: one controls the
+pinned card, the other the messages.
+
+What it needs, and why the switch may be unavailable:
+
+- **A legacy `mobile_app` service name.** The payload rides on a
+  `notify.mobile_app_*` action, and the entity-based `notify.send_message`
+  action takes a message and a title and nothing else. So the card goes to the
+  legacy follower services from step 2, plus the Companion service name from
+  step 3 (your own phone). Followers configured only as notify *entities* get
+  the text updates but no card, and with neither configured the switch shows as
+  unavailable — there is nothing to push to.
+- **iOS 17.2+ with Home Assistant 2026.7 or newer**, and Live Activities
+  allowed for Home Assistant in iOS Settings. The first one also asks for a
+  one-time privacy confirmation.
+- **Android 16+** for the pinned Live Update. On Samsung you may need
+  *Live notifications for all apps* in developer options.
+
+Updates are deliberately coarse — at most one every 30 seconds, plus one
+whenever something actually happens (start, waypoint, pause, resume, stall,
+finish). Apple throttles frequent Live Activity pushes and drops them, and
+starting activities repeatedly spends a push-to-start budget that fails
+silently once exhausted. The finished run stays up for two minutes, then
+clears itself. A GPX replay is throttled on real time, so replaying a 50-minute
+run at 20× does not send 20× the pushes.
 
 ---
 
@@ -300,7 +350,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-102 tests, split in two groups. The metric, route and waypoint tests only need
+116 tests, split in two groups. The metric, route and waypoint tests only need
 `homeassistant` importable. The config-flow, coordinator, dashboard and extras
 tests drive a real instance through `pytest-homeassistant-custom-component` and
 skip themselves without it.
