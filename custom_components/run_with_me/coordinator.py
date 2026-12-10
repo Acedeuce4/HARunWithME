@@ -165,6 +165,9 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         self._stalled = False
         self._stall_alerted = False
         self._last_point_at: datetime | None = None
+        # Latest raw sample from any source, kept even when no run is going, so
+        # the mirror tracker can show where the runner is between runs.
+        self._last_known_point: TrackPoint | None = None
 
         self._tick_unsub: Any = None
         self._last_save_monotonic = 0.0
@@ -627,7 +630,13 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
     @callback
     def handle_point(self, point: TrackPoint) -> None:
         """Fold a source sample into the run."""
+        # Remember where the runner is whatever the run state. Without this the
+        # mirror tracker sits at "unknown" until a run starts, even though the
+        # phone has been reporting its position all along.
+        self._last_known_point = point
+
         if self.status is not RunStatus.ACTIVE:
+            self.async_set_updated_data(self._build_snapshot())
             return
 
         result = self.engine.add_point(point)
@@ -673,7 +682,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         if cadence is not None and cadence != self._live_cadence:
             self._live_cadence = cadence
             changed = True
-        if changed and self.status in (RunStatus.ACTIVE, RunStatus.PAUSED):
+        if changed:
             self.async_set_updated_data(self._build_snapshot())
 
     @callback
@@ -1003,7 +1012,10 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
             remaining_s = (remaining / 1000.0) * pace_for_eta
             eta = now + timedelta(seconds=remaining_s)
 
-        last_point = engine.last_point
+        # During a run the filtered point wins, so the trail stays clean; the
+        # raw sample is the fallback before the first point is accepted and
+        # between runs.
+        position = engine.last_point or self._last_known_point
         route = self.routes.get(self.selected_route or "")
 
         return RunData(
@@ -1025,18 +1037,23 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
             current_pace_s_per_km=pace_from_speed(current_speed),
             avg_pace_s_per_km=engine.average_pace_s_per_km(now),
             last_split_pace_s_per_km=engine.last_split_pace_s_per_km,
-            heart_rate=self._live_hr if running else engine.heart_rate,
+            # A live reading is shown whenever there is one, run or no run: the
+            # sensor is there to report the runner's heart rate, and withholding
+            # a value we already have reads as a broken entity.
+            heart_rate=self._live_hr if self._live_hr is not None else engine.heart_rate,
             avg_heart_rate=engine.average_heart_rate,
             max_heart_rate=engine.max_heart_rate,
-            cadence=self._live_cadence if running else engine.cadence,
+            cadence=(
+                self._live_cadence if self._live_cadence is not None else engine.cadence
+            ),
             elevation_gain_m=engine.elevation_gain_m,
             calories=engine.calories,
             eta=eta,
             remaining_s=remaining_s,
-            latitude=last_point.latitude if last_point else None,
-            longitude=last_point.longitude if last_point else None,
-            gps_accuracy=last_point.accuracy if last_point else None,
-            altitude=last_point.altitude if last_point else None,
+            latitude=position.latitude if position else None,
+            longitude=position.longitude if position else None,
+            gps_accuracy=position.accuracy if position else None,
+            altitude=position.altitude if position else None,
             last_point_at=self._last_point_at,
             stalled=self._stalled,
             point_count=len(engine.track),

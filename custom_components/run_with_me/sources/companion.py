@@ -25,7 +25,13 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
 )
-from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.util.location import distance as geo_distance
 
@@ -108,7 +114,11 @@ class CompanionSource(RunSource):
         self._prime_from_current_states()
 
     def _prime_from_current_states(self) -> None:
-        """Seed cached vitals so the first tick is not empty."""
+        """Seed position and vitals from what the entities already report.
+
+        Without this the runner's position stays unknown from startup until the
+        phone next moves, which can be a long time if it is sitting at home.
+        """
         for entity, setter in (
             (self.heart_rate_entity, self._set_heart_rate),
             (self.cadence_entity, self._set_cadence),
@@ -119,21 +129,23 @@ class CompanionSource(RunSource):
             if state is not None and state.state not in IGNORED_STATES:
                 setter(state.state)
 
+        # Position last, so the seeded point carries the vitals cached above.
+        tracker = self.hass.states.get(self.tracked_entity)
+        if tracker is not None and tracker.state not in IGNORED_STATES:
+            point = self._point_from_state(tracker)
+            if point is not None:
+                self.sink.handle_point(point)
+
     # ------------------------------------------------------------- listeners
 
-    @callback
-    def _handle_location_event(self, event: Event[EventStateChangedData]) -> None:
-        """Turn a tracker state change into a TrackPoint."""
-        state = event.data["new_state"]
-        if state is None or state.state in IGNORED_STATES:
-            return
-
+    def _point_from_state(self, state: State) -> TrackPoint | None:
+        """Read a tracker state as a TrackPoint, or None if it has no position."""
         latitude = state.attributes.get(ATTR_LATITUDE)
         longitude = state.attributes.get(ATTR_LONGITUDE)
         if latitude is None or longitude is None:
-            return
+            return None
 
-        point = TrackPoint(
+        return TrackPoint(
             timestamp=state.last_updated,
             latitude=float(latitude),
             longitude=float(longitude),
@@ -144,6 +156,17 @@ class CompanionSource(RunSource):
             speed=_as_float(state.attributes.get(ATTR_SPEED)),
             source=self.name,
         )
+
+    @callback
+    def _handle_location_event(self, event: Event[EventStateChangedData]) -> None:
+        """Turn a tracker state change into a TrackPoint."""
+        state = event.data["new_state"]
+        if state is None or state.state in IGNORED_STATES:
+            return
+
+        point = self._point_from_state(state)
+        if point is None:
+            return
         self.sink.handle_point(point)
 
         if self.zone_auto_start:

@@ -37,6 +37,12 @@ stop and lap, selects for mode and route, numbers for the target and waypoint
 interval, switches for muting followers and forcing high-accuracy GPS, and an
 image entity holding a thumbnail of your last route.
 
+Between runs, the run metrics read `unknown` — there is no pace when you are
+not running, and showing the last run's numbers as if they were live would be
+worse. Distance and the timers sit at zero, and history, records and the route
+thumbnail stay populated. Your position is always current: the tracker follows
+your phone when idle and switches to the filtered track once a run starts.
+
 **Follower notifications**
 
 ```
@@ -294,7 +300,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-99 tests, split in two groups. The metric, route and waypoint tests only need
+102 tests, split in two groups. The metric, route and waypoint tests only need
 `homeassistant` importable. The config-flow, coordinator, dashboard and extras
 tests drive a real instance through `pytest-homeassistant-custom-component` and
 skip themselves without it.

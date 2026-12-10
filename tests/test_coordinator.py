@@ -287,6 +287,80 @@ async def test_companion_source_translates_tracker_states(
     )
 
 
+def _set_tracker(hass: HomeAssistant, offset_m: float, accuracy: float = 6) -> None:
+    """Report the tracked phone at ``offset_m`` north of the start."""
+    hass.states.async_set(
+        TRACKER,
+        "not_home",
+        {
+            ATTR_LATITUDE: START_LAT + metres_to_dlat(offset_m),
+            ATTR_LONGITUDE: START_LON,
+            ATTR_GPS_ACCURACY: accuracy,
+        },
+    )
+
+
+async def test_position_is_known_before_any_run_starts(hass: HomeAssistant) -> None:
+    """The tracker is seeded from the phone's current position at setup.
+
+    Otherwise it reads "unknown" from startup until the phone next moves, which
+    can be hours, and the map card has nothing to draw.
+    """
+    _set_tracker(hass, 0)
+    await hass.async_block_till_done()
+
+    coordinator = await setup_entry(hass, build_entry())
+
+    assert coordinator.data.status is RunStatus.IDLE
+    tracker = hass.states.get("device_tracker.tester_position")
+    assert tracker.attributes["latitude"] == pytest.approx(START_LAT, abs=1e-5)
+    assert tracker.attributes["longitude"] == pytest.approx(START_LON, abs=1e-5)
+
+
+async def test_position_keeps_updating_between_runs(hass: HomeAssistant) -> None:
+    """Idle position updates are mirrored without counting as distance."""
+    coordinator = await setup_entry(hass, build_entry())
+
+    _set_tracker(hass, 300)
+    await hass.async_block_till_done()
+
+    tracker = hass.states.get("device_tracker.tester_position")
+    assert tracker.attributes["latitude"] == pytest.approx(
+        START_LAT + metres_to_dlat(300), abs=1e-5
+    )
+    # Walking around before a run must not accumulate into the next one.
+    assert coordinator.data.distance_m == 0.0
+    assert coordinator.data.status is RunStatus.IDLE
+
+
+async def test_filtered_position_wins_during_a_run(
+    hass: HomeAssistant, freezer
+) -> None:
+    """A rejected sample does not move the mirror while a run is going.
+
+    The mirror exists to give the map a clean trail, so during a run it must
+    follow the filtered track rather than every raw fix.
+    """
+    freezer.move_to(T0)
+    coordinator = await setup_entry(hass, build_entry())
+    _set_tracker(hass, 0)
+    await hass.async_block_till_done()
+    await coordinator.async_start_run(mode="free")
+
+    freezer.move_to(T0 + timedelta(seconds=6))
+    _set_tracker(hass, 100)
+    await hass.async_block_till_done()
+
+    # A 400 m jump in one second: impossible on foot, so the engine rejects it.
+    freezer.move_to(T0 + timedelta(seconds=7))
+    _set_tracker(hass, 500)
+    await hass.async_block_till_done()
+
+    assert coordinator.data.latitude == pytest.approx(
+        START_LAT + metres_to_dlat(100), abs=1e-5
+    )
+
+
 async def test_notifications_can_be_muted(hass: HomeAssistant, freezer) -> None:
     """The notify switch silences follower updates."""
     freezer.move_to(T0)
