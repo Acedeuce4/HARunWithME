@@ -23,7 +23,7 @@
           "live_activity": "Live Activity on the Lock Screen"
         },
         "data_description": {
-          "legacy_notify_services": "For setups where a phone only has a notify.mobile_app_* action and no notify entity. Enter the name without the notify. prefix.",
+          "legacy_notify_services": "Pick the Companion app action for each phone, or type a name that is not running yet. These are also the only targets that can show a Live Activity, so a follower who wants the Lock Screen card belongs here rather than above.",
           "runner_notify_entity": "Where the runner's own copy of each update goes.",
           "live_activity": "Pins the run to the Lock Screen and Dynamic Island on iOS 17.2+, or as a Live Update on Android 16+, showing distance, pace, heart rate and ETA as it changes. Needs a legacy notify.mobile_app_* service above, or the Companion app service name under Heart rate and extras: notify entities cannot carry it."
         }
@@ -40,7 +40,7 @@
         },
         "data_description": {
           "battery_entity": "Used to warn followers before tracking dies with the battery.",
-          "high_accuracy_notify_service": "For example mobile_app_pixel_8. Lets the integration request a fresh fix and raise location accuracy for the duration of a run.",
+          "high_accuracy_notify_service": "Pick your own phone's Companion app action. Lets the integration request a fresh fix and raise location accuracy for the duration of a run, and is where your own Live Activity goes.",
           "zone_auto_start": "Starts a run after 60 seconds of sustained running speed outside the home zone."
         }
       },

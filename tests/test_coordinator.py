@@ -456,7 +456,7 @@ async def test_garmin_events_are_filtered_by_person(hass: HomeAssistant) -> None
             **{
                 CONF_GARMIN_ENABLED: True,
                 CONF_WATCH_AUTO_START: True,
-                CONF_GARMIN_PREFIX: "michiel",
+                CONF_GARMIN_PREFIX: "alex",
             }
         ),
     )
@@ -470,7 +470,7 @@ async def test_garmin_events_are_filtered_by_person(hass: HomeAssistant) -> None
 
     hass.bus.async_fire(
         GARMIN_EVENT_STARTED,
-        {"person_id": "michiel_w", "person_name": "Michiel Wouters"},
+        {"person_id": "alex_t", "person_name": "Alex Taylor"},
     )
     await hass.async_block_till_done()
     assert coordinator.data.status is RunStatus.ACTIVE
@@ -497,7 +497,7 @@ async def test_garmin_events_without_an_identity_still_count(
             **{
                 CONF_GARMIN_ENABLED: True,
                 CONF_WATCH_AUTO_START: True,
-                CONF_GARMIN_PREFIX: "michiel",
+                CONF_GARMIN_PREFIX: "alex",
             }
         ),
     )

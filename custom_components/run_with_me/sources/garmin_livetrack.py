@@ -182,8 +182,8 @@ class GarminLiveTrackSource(RunSource):
         The monitor identifies the subject by ``person_id`` and ``person_name``;
         the configured prefix is the entity prefix, which is usually the first
         name while the event carries the full one. So both sides are normalised
-        and a leading-word match counts: prefix ``michiel`` matches person name
-        ``Michiel Wouters``.
+        and a leading-word match counts: prefix ``alex`` matches person name
+        ``Alex Taylor``.
         """
         if not self.prefix:
             return True

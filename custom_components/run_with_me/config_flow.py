@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from homeassistant.components.notify import DOMAIN as NOTIFY_DOMAIN
 from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
 )
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 import voluptuous as vol
 
@@ -141,7 +142,32 @@ STEP_USER_SCHEMA = vol.Schema(
 )
 
 
-def _followers_schema(defaults: dict[str, Any]) -> vol.Schema:
+def _mobile_app_services(hass: HomeAssistant) -> list[str]:
+    """Every ``notify.mobile_app_*`` service on this instance, as bare names.
+
+    These are the Companion app's per-device actions. They are the only targets
+    that can carry a Live Activity, and their names are not guessable from the
+    outside, so they are offered as a list rather than typed from memory.
+    """
+    services = hass.services.async_services().get(NOTIFY_DOMAIN, {})
+    return sorted(name for name in services if name.startswith("mobile_app_"))
+
+
+def _mobile_app_selector(
+    hass: HomeAssistant, *, multiple: bool
+) -> selector.SelectSelector:
+    """Pick a Companion app service, or type one that is not running yet."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=_mobile_app_services(hass),
+            multiple=multiple,
+            custom_value=True,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
+
+
+def _followers_schema(hass: HomeAssistant, defaults: dict[str, Any]) -> vol.Schema:
     """Schema for choosing who receives updates."""
     return vol.Schema(
         {
@@ -151,7 +177,7 @@ def _followers_schema(defaults: dict[str, Any]) -> vol.Schema:
             vol.Optional(
                 CONF_LEGACY_NOTIFY_SERVICES,
                 default=defaults.get(CONF_LEGACY_NOTIFY_SERVICES, []),
-            ): TEXT_MULTI_SELECTOR,
+            ): _mobile_app_selector(hass, multiple=True),
             vol.Optional(
                 CONF_NOTIFY_RUNNER, default=defaults.get(CONF_NOTIFY_RUNNER, True)
             ): selector.BooleanSelector(),
@@ -169,7 +195,7 @@ def _followers_schema(defaults: dict[str, Any]) -> vol.Schema:
     )
 
 
-def _sources_schema(defaults: dict[str, Any]) -> vol.Schema:
+def _sources_schema(hass: HomeAssistant, defaults: dict[str, Any]) -> vol.Schema:
     """Schema for the optional data sources."""
     return vol.Schema(
         {
@@ -190,7 +216,7 @@ def _sources_schema(defaults: dict[str, Any]) -> vol.Schema:
                 description={
                     "suggested_value": defaults.get(CONF_HIGH_ACCURACY_SERVICE)
                 },
-            ): selector.TextSelector(),
+            ): _mobile_app_selector(hass, multiple=False),
             vol.Optional(
                 CONF_ZONE_AUTO_START,
                 default=defaults.get(CONF_ZONE_AUTO_START, False),
@@ -320,7 +346,7 @@ class RunWithMeConfigFlow(ConfigFlow, domain=DOMAIN):
             self._data.update(user_input)
             return await self.async_step_sources()
         return self.async_show_form(
-            step_id="followers", data_schema=_followers_schema({})
+            step_id="followers", data_schema=_followers_schema(self.hass, {})
         )
 
     async def async_step_sources(
@@ -330,7 +356,9 @@ class RunWithMeConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             self._data.update(user_input)
             return await self.async_step_garmin()
-        return self.async_show_form(step_id="sources", data_schema=_sources_schema({}))
+        return self.async_show_form(
+            step_id="sources", data_schema=_sources_schema(self.hass, {})
+        )
 
     async def async_step_garmin(
         self, user_input: dict[str, Any] | None = None
@@ -406,7 +434,7 @@ class RunWithMeOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self._save_step(user_input, FOLLOWER_KEYS)
         return self.async_show_form(
-            step_id="followers", data_schema=_followers_schema(self._merged())
+            step_id="followers", data_schema=_followers_schema(self.hass, self._merged())
         )
 
     async def async_step_sources(
@@ -416,7 +444,7 @@ class RunWithMeOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self._save_step(user_input, SOURCE_KEYS)
         return self.async_show_form(
-            step_id="sources", data_schema=_sources_schema(self._merged())
+            step_id="sources", data_schema=_sources_schema(self.hass, self._merged())
         )
 
     async def async_step_garmin(

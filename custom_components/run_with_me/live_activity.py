@@ -218,6 +218,11 @@ class LiveActivityManager:
         """Start the activity for a new run."""
         self._cancel_pending_clear()
         if not self.enabled:
+            _LOGGER.debug(
+                "No live activity for this run: switch %s, %d target(s)",
+                "on" if self.config.enabled else "off",
+                len(self.config.services),
+            )
             return
         # The title cannot be changed later, so it is fixed here and reused by
         # every update for the rest of the run.
@@ -325,6 +330,19 @@ class LiveActivityManager:
 
     async def _async_call(self, service: str, payload: dict[str, Any]) -> None:
         """Call one legacy notify service, surviving a failure."""
+        if not self.hass.services.has_service(NOTIFY_DOMAIN, service):
+            # Worth an error rather than a silent miss: a typo in the service
+            # name looks exactly like the feature not working.
+            _LOGGER.error(
+                "Live activity target notify.%s does not exist."
+                " Check the Companion app service name; the services starting"
+                " notify.mobile_app_ are the valid ones",
+                service,
+            )
+            return
+        _LOGGER.debug(
+            "Live activity -> notify.%s: %s", service, payload.get(ATTR_MESSAGE)
+        )
         try:
             await self.hass.services.async_call(
                 NOTIFY_DOMAIN, service, payload, blocking=False

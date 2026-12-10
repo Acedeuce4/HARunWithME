@@ -46,7 +46,7 @@ your phone when idle and switches to the filtered track once a run starts.
 **Follower notifications**
 
 ```
-🏃 Michiel
+🏃 Michael
 5.0 km done
 Pace 5:12 /km · avg 5:20 /km · HR 158
 7.0 km to go · ETA 14:32 (37 min)
@@ -63,7 +63,7 @@ Island on iOS, or to the top of the notification shade on Android, updating
 itself as you go:
 
 ```
-Michiel · 10.0 km          ETA 14:32
+Michael · 10.0 km          ETA 14:32
 5.21 km · 5:12 /km · ♥ 158
 ▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░
 ```
@@ -165,13 +165,15 @@ pinned card, the other the messages.
 
 What it needs, and why the switch may be unavailable:
 
-- **A legacy `mobile_app` service name.** The payload rides on a
-  `notify.mobile_app_*` action, and the entity-based `notify.send_message`
-  action takes a message and a title and nothing else. So the card goes to the
-  legacy follower services from step 2, plus the Companion service name from
-  step 3 (your own phone). Followers configured only as notify *entities* get
-  the text updates but no card, and with neither configured the switch shows as
-  unavailable — there is nothing to push to.
+- **A `mobile_app` action to send it to.** This is the one that catches people
+  out. The payload rides on a `notify.mobile_app_*` action, because the
+  entity-based `notify.send_message` action takes a message and a title and
+  nothing else. So the card goes to the **Legacy notify services** picked in
+  step 2, plus the **Companion app service** picked in step 3 (your own phone).
+  Both fields list the `mobile_app_*` actions your instance actually has, so
+  there is no name to guess. A follower configured only as a notify *entity*
+  gets the text updates but no card, and with neither field set the switch
+  shows as **unavailable** — there is nothing to push to.
 - **iOS 17.2+ with Home Assistant 2026.7 or newer**, and Live Activities
   allowed for Home Assistant in iOS Settings. The first one also asks for a
   one-time privacy confirmation.
@@ -236,7 +238,7 @@ Passcode-protected sessions are not supported.
    that sensor, and set the prefix to the same entity prefix you gave the
    monitor. The prefix is what keeps two runners' sessions apart — it is matched
    against the `person_id` and `person_name` the monitor puts on its events, so
-   a prefix of `michiel` matches a person named `Michiel Wouters`. Leave it
+   a prefix of `alex` matches a person named `Alex Taylor`. Leave it
    blank if you only track one person.
 4. Optionally turn on **Start a run from the watch** and **Trust the watch's
    distance**.
@@ -337,7 +339,7 @@ Paste it into Settings → Dashboards → Add dashboard → New from scratch →
 three-dot menu → Raw configuration editor.
 
 Entity IDs come from the entity registry, not from guessing at your runner's
-name, so the result is correct whether you called yourself Michiel or Sofie —
+name, so the result is correct whether you called yourself Michael or Sofie —
 and it stays correct if you later rename individual entities by hand. With two
 runners configured, run it once per runner (or omit the Runner field to get
 both in one response).
@@ -421,7 +423,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-118 tests, split in two groups. The metric, route and waypoint tests only need
+119 tests, split in two groups. The metric, route and waypoint tests only need
 `homeassistant` importable. The config-flow, coordinator, dashboard and extras
 tests drive a real instance through `pytest-homeassistant-custom-component` and
 skip themselves without it.

@@ -65,7 +65,7 @@ async def test_generated_dashboard_is_valid_yaml_for_the_runners_name(
     assert "device_tracker.tester_position" in flattened
     assert "button.tester_start_run" in flattened
     assert "image.tester_last_route" in flattened
-    assert "michiel" not in flattened.lower()
+    assert "michael" not in flattened.lower()
 
     # The markdown cards must use literal block scalars, or the splits table
     # and the status headings collapse onto one line and stop rendering.

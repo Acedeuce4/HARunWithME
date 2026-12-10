@@ -58,6 +58,20 @@ async def async_get_config_entry_diagnostics(
         "run": snapshot,
         "metrics_config": asdict(coordinator.engine.config),
         "trust_source_distance": coordinator.engine.trust_source_distance,
+        # The two reasons a live activity silently does nothing are "switched
+        # off" and "nowhere to send it", so both are spelled out here.
+        "live_activity": {
+            "switch_on": coordinator.live_activity_enabled,
+            "targets": coordinator.live_activity.config.services,
+            "can_push": coordinator.live_activity.enabled,
+            "showing": coordinator.live_activity.active,
+        },
+        "notify_targets": {
+            "follower_entities": coordinator.notifier.targets.follower_entities,
+            "legacy_services": coordinator.notifier.targets.legacy_services,
+            "runner_entity": coordinator.notifier.targets.runner_entity,
+            "notify_enabled": coordinator.notifier.enabled,
+        },
         "history": {
             "total_runs": data.history.total_runs,
             "runs_this_week": data.history.runs_this_week,

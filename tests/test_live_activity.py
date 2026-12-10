@@ -337,3 +337,27 @@ def test_the_tag_fits_the_apps_limits() -> None:
 def test_the_update_interval_is_coarse_enough_for_apple() -> None:
     """A guard on the throttle: per-second pushes get dropped and burn budget."""
     assert MIN_UPDATE_INTERVAL >= 5.0
+
+
+async def test_a_missing_target_service_is_reported(
+    hass: HomeAssistant, caplog
+) -> None:
+    """A service name that does not exist is logged, not silently dropped.
+
+    A typo in the Companion app service name is indistinguishable from the
+    feature being broken unless it says so.
+    """
+    coordinator = await setup_entry(
+        hass,
+        build_entry(
+            **{
+                CONF_LIVE_ACTIVITY: True,
+                CONF_LEGACY_NOTIFY_SERVICES: ["mobile_app_typo"],
+            }
+        ),
+    )
+
+    await coordinator.async_start_run(mode="free")
+    await hass.async_block_till_done()
+
+    assert "notify.mobile_app_typo does not exist" in caplog.text
