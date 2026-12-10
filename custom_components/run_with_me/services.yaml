@@ -110,7 +110,7 @@ import_route:
           accept: .gpx
     path:
       required: false
-      example: /media/routes/morning_loop.gpx
+      example: routes/morning_loop.gpx
       selector:
         text:
     name:
@@ -147,7 +147,7 @@ generate_dashboard:
           multiple: true
     path:
       required: false
-      example: /media/run_with_me_dashboard.yaml
+      example: dashboard.yaml
       selector:
         text:
 
@@ -160,7 +160,7 @@ replay_gpx:
           integration: run_with_me
     path:
       required: true
-      example: /media/routes/test_10k.gpx
+      example: routes/test_10k.gpx
       selector:
         text:
     speed_multiplier:

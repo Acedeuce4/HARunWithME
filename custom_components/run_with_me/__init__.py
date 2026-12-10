@@ -27,6 +27,7 @@ from .const import (
     ATTR_RUN_ID,
     ATTR_SPEED_MULTIPLIER,
     ATTR_TARGET_DISTANCE,
+    DATA_DIR,
     DOMAIN,
     PLATFORMS,
     SERVICE_DELETE_RUN,
@@ -212,7 +213,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
                         file_id, name=call.data.get(ATTR_NAME)
                     )
                 else:
-                    path = _validate_local_path(hass, str(raw_path))
+                    path = await hass.async_add_executor_job(
+                        _validate_local_path, hass, str(raw_path)
+                    )
                     route = await coordinator.async_import_route(
                         path, name=call.data.get(ATTR_NAME)
                     )
@@ -229,7 +232,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
             await coordinator.history.async_delete(run_id)
 
     async def async_replay_gpx(call: ServiceCall) -> None:
-        path = _validate_local_path(hass, call.data[ATTR_PATH])
+        path = await hass.async_add_executor_job(
+            _validate_local_path, hass, call.data[ATTR_PATH]
+        )
         for coordinator in _resolve_coordinators(hass, call):
             await coordinator.async_replay_gpx(
                 path,
@@ -243,7 +248,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
         for coordinator in _resolve_coordinators(hass, call):
             path = None
             if raw_path:
-                path = _validate_output_path(hass, str(raw_path))
+                path = await hass.async_add_executor_job(
+                    _validate_output_path, hass, str(raw_path)
+                )
             try:
                 dashboards.append(
                     await async_generate_dashboard(
@@ -288,25 +295,48 @@ def _async_register_services(hass: HomeAssistant) -> None:
     )
 
 
+def _resolve_user_path(hass: HomeAssistant, raw_path: str) -> Path:
+    """Resolve a user-supplied path, refusing anything out of bounds.
+
+    Two locations are accepted. A relative path is taken as relative to
+    ``config/run_with_me/`` — the directory this integration already owns — so
+    the everyday cases need no configuration at all: drop a GPX next to the
+    imported routes and replay it by name, or write a dashboard beside them.
+    An absolute path is accepted only inside that directory or inside
+    ``allowlist_external_dirs``, which is what guards ``/media`` and friends.
+
+    Blocking: resolving and stat-ing a path both touch the filesystem.
+    """
+    data_dir = Path(hass.config.path(DATA_DIR)).resolve()
+    candidate = Path(raw_path).expanduser()
+    if not candidate.is_absolute():
+        candidate = data_dir / candidate
+    # Resolve before comparing, so neither ".." nor a symlink can walk out of
+    # the directory the check is meant to confine the path to.
+    resolved = candidate.resolve()
+
+    if resolved.is_relative_to(data_dir) or hass.config.is_allowed_path(str(resolved)):
+        return resolved
+
+    raise ServiceValidationError(
+        f"{resolved} is out of bounds. Use a path under {data_dir}"
+        " (a relative path is taken as relative to it), or add the directory to"
+        " allowlist_external_dirs in configuration.yaml"
+    )
+
+
 def _validate_local_path(hass: HomeAssistant, raw_path: str) -> Path:
-    """Resolve a user-supplied path, refusing anything outside allowlist_external_dirs."""
-    if not hass.config.is_allowed_path(raw_path):
-        raise ServiceValidationError(
-            f"{raw_path} is not in allowlist_external_dirs; add it to configuration.yaml"
-        )
-    path = Path(raw_path)
+    """Resolve a user-supplied path to read from. Blocking."""
+    path = _resolve_user_path(hass, raw_path)
     if not path.is_file():
-        raise ServiceValidationError(f"No such file: {raw_path}")
+        raise ServiceValidationError(f"No such file: {path}")
     return path
 
 
 def _validate_output_path(hass: HomeAssistant, raw_path: str) -> Path:
-    """Resolve a path to write to, refusing anything outside the allowlist."""
-    path = Path(raw_path)
-    # The file itself need not exist yet, so the directory is what is checked.
-    if not hass.config.is_allowed_path(str(path.parent)):
-        raise ServiceValidationError(
-            f"{path.parent} is not in allowlist_external_dirs;"
-            " add it to configuration.yaml"
-        )
-    return path
+    """Resolve a path to write to. Blocking.
+
+    The file need not exist yet; ``is_allowed_path`` falls back to checking the
+    parent directory for exactly this case.
+    """
+    return _resolve_user_path(hass, raw_path)

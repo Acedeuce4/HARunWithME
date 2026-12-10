@@ -143,6 +143,21 @@ async def test_generated_dashboard_can_be_written_to_a_file(
     assert yaml.safe_load(target.read_text(encoding="utf-8"))["views"]
 
 
+async def test_a_relative_path_lands_in_the_integrations_own_directory(
+    hass: HomeAssistant,
+) -> None:
+    """Writing needs no allowlist entry when the path is relative."""
+    hass.config.allowlist_external_dirs = set()
+    coordinator = await setup_entry(hass, build_entry())
+
+    result = await _generate(hass, coordinator, path="dashboard.yaml")
+
+    expected = Path(hass.config.path("run_with_me", "dashboard.yaml"))
+    # Compared resolved: the generator resolves the path it reports.
+    assert Path(str(result["written_to"])) == expected.resolve()
+    assert yaml.safe_load(expected.read_text(encoding="utf-8"))["views"]
+
+
 async def test_write_outside_the_allowlist_is_refused(
     hass: HomeAssistant, tmp_path: Path
 ) -> None:

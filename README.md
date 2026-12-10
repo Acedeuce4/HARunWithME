@@ -174,7 +174,7 @@ updates:
 ```yaml
 action: run_with_me.replay_gpx
 data:
-  path: /media/routes/test_10k.gpx
+  path: routes/test_10k.gpx
   speed_multiplier: 20
   inject_heart_rate: true
 ```
@@ -184,8 +184,11 @@ splits still use the GPX's own timing, so the numbers come out exactly as they
 would on the road — only the waiting is compressed. This is the fastest way to
 check your dashboard, your notifications and your follower list actually work.
 
-The path must be inside a directory listed in `allowlist_external_dirs` in
-`configuration.yaml`.
+A relative path like the one above is taken as relative to
+`config/run_with_me/`, so a route you already imported replays by name with no
+configuration at all. Absolute paths are accepted inside that directory or
+inside a directory listed in `allowlist_external_dirs` in `configuration.yaml`
+— which is what you need if the file lives in `/media`.
 
 ---
 
@@ -217,11 +220,12 @@ To save it straight to a file instead:
 ```yaml
 action: run_with_me.generate_dashboard
 data:
-  path: /media/run_dashboard.yaml
+  path: dashboard.yaml
 ```
 
-The directory must be listed in `allowlist_external_dirs` in
-`configuration.yaml`. The template itself lives at
+That lands in `config/run_with_me/dashboard.yaml` — relative paths are taken as
+relative to that directory. An absolute path elsewhere must be inside
+`allowlist_external_dirs`. The template itself lives at
 `custom_components/run_with_me/dashboard_template.yaml` if you want to adapt
 it — `<<key>>` placeholders are substituted with entity IDs, where `key` is an
 entity's unique-id suffix such as `distance` or `start_run`.
@@ -290,7 +294,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-95 tests, split in two groups. The metric, route and waypoint tests only need
+99 tests, split in two groups. The metric, route and waypoint tests only need
 `homeassistant` importable. The config-flow, coordinator, dashboard and extras
 tests drive a real instance through `pytest-homeassistant-custom-component` and
 skip themselves without it.

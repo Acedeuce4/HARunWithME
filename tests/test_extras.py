@@ -146,6 +146,68 @@ async def test_replay_gpx_rejects_a_path_outside_the_allowlist(
     assert coordinator.data.status is RunStatus.IDLE
 
 
+async def test_replay_gpx_takes_a_relative_path_without_any_allowlist(
+    hass: HomeAssistant,
+) -> None:
+    """A path relative to config/run_with_me/ needs no configuration.yaml entry.
+
+    This is the everyday case: replay a route that import_route already put in
+    config/run_with_me/routes/, naming it the way the route list does.
+    """
+    routes = Path(hass.config.path("run_with_me", "routes"))
+    routes.mkdir(parents=True, exist_ok=True)
+    write_gpx(routes / "loop.gpx", out_and_back_coords(1000, 25), name="Loop")
+    hass.config.allowlist_external_dirs = set()
+
+    coordinator = await setup_entry(hass, build_entry())
+    await hass.services.async_call(
+        DOMAIN,
+        "replay_gpx",
+        {
+            "config_entry_id": coordinator.entry.entry_id,
+            "path": "routes/loop.gpx",
+            "speed_multiplier": 200,
+            "inject_heart_rate": False,
+        },
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    for _ in range(40):
+        if coordinator.data.status is RunStatus.FINISHED:
+            break
+        await hass.async_block_till_done()
+
+    assert coordinator.data.status is RunStatus.FINISHED
+    assert coordinator.data.last_summary is not None
+    assert coordinator.data.last_summary.distance_m == pytest.approx(2000, rel=0.05)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../configuration.yaml",  # climbs out with ".."
+        "routes/../../secrets.yaml",  # climbs out mid-path
+    ],
+)
+async def test_relative_paths_cannot_climb_out_of_the_data_directory(
+    hass: HomeAssistant, path: str
+) -> None:
+    """A relative path is confined to config/run_with_me/, traversal included."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    hass.config.allowlist_external_dirs = set()
+    coordinator = await setup_entry(hass, build_entry())
+
+    with pytest.raises(ServiceValidationError, match="out of bounds"):
+        await hass.services.async_call(
+            DOMAIN,
+            "replay_gpx",
+            {"config_entry_id": coordinator.entry.entry_id, "path": path},
+            blocking=True,
+        )
+    assert coordinator.data.status is RunStatus.IDLE
+
+
 async def test_legacy_notify_services_also_receive_updates(
     hass: HomeAssistant,
 ) -> None:

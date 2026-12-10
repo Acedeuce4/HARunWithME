@@ -346,7 +346,7 @@
         },
         "path": {
           "name": "Path",
-          "description": "Path to a GPX file. Must be inside a directory listed in allowlist_external_dirs."
+          "description": "Path to a GPX file. A bare filename or relative path is taken as relative to config/run_with_me/, so routes/morning_loop.gpx finds an already-imported route. An absolute path must be inside that directory or inside allowlist_external_dirs."
         },
         "name": {
           "name": "Name",
@@ -382,7 +382,7 @@
         },
         "path": {
           "name": "Path",
-          "description": "Optional file to write the YAML to. Must be inside a directory listed in allowlist_external_dirs."
+          "description": "Optional file to write the YAML to. A bare filename or relative path is taken as relative to config/run_with_me/. An absolute path must be inside that directory or inside allowlist_external_dirs."
         }
       }
     },
@@ -396,7 +396,7 @@
         },
         "path": {
           "name": "Path",
-          "description": "Path to a GPX file. Must be inside a directory listed in allowlist_external_dirs."
+          "description": "Path to a GPX file. A bare filename or relative path is taken as relative to config/run_with_me/, so routes/morning_loop.gpx finds an already-imported route. An absolute path must be inside that directory or inside allowlist_external_dirs."
         },
         "speed_multiplier": {
           "name": "Speed multiplier",
