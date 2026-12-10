@@ -17,6 +17,7 @@ from homeassistant.const import (
     PERCENTAGE,
     EntityCategory,
     UnitOfLength,
+    UnitOfPower,
     UnitOfSpeed,
     UnitOfTime,
 )
@@ -208,6 +209,16 @@ SENSORS: tuple[RunSensorDescription, ...] = (
         native_unit_of_measurement=UNIT_SPM,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: data.cadence,
+    ),
+    RunSensorDescription(
+        key="power",
+        translation_key="power",
+        icon="mdi:flash",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value_fn=lambda data: data.power,
     ),
     RunSensorDescription(
         key="elevation_gain",

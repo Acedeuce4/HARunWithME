@@ -46,15 +46,19 @@
       },
       "garmin": {
         "title": "Garmin LiveTrack (optional)",
-        "description": "Requires the separate ha-garmin-livetrack-monitor integration. With it, pressing start on the watch starts the run here, and heart rate, cadence and watch distance come from the watch instead of the phone. It relies on an unofficial Garmin API and your phone's data connection.",
+        "description": "Two ways in, and only one is needed. Read LiveTrack emails directly is built in. Use Garmin LiveTrack instead consumes the separate ha-garmin-livetrack-monitor integration. Either way, pressing start on the watch starts the run here, and heart rate, cadence and watch distance come from the watch instead of the phone. Both rely on an unofficial Garmin API and your phone's data connection.",
         "data": {
-          "garmin_enabled": "Use Garmin LiveTrack",
+          "livetrack_enabled": "Read LiveTrack emails directly",
+          "livetrack_auto_start": "Start a run when a LiveTrack session begins",
+          "garmin_enabled": "Use Garmin LiveTrack (separate integration)",
           "garmin_sensor_entity": "LiveTrack sensor",
           "garmin_prefix": "Session prefix filter",
           "watch_auto_start": "Start a run when the watch does",
           "trust_watch_distance": "Trust the watch's distance over phone GPS"
         },
         "data_description": {
+          "livetrack_enabled": "Built in, with no second integration needed. Point Home Assistant's IMAP integration at the mailbox that receives Garmin's LiveTrack invitations and this reads them itself, then follows the session for position, heart rate, cadence, power and watch distance.",
+          "livetrack_auto_start": "Starts the run as soon as the session produces its first point, which is a few seconds after pressing start on the watch.",
           "garmin_sensor_entity": "The sensor.garmin_livetrack_* entity for this runner. Used as a fallback feed when the integration's events carry less detail.",
           "garmin_prefix": "Only needed when several LiveTrack sessions are configured."
         }
@@ -126,11 +130,17 @@
       "garmin": {
         "title": "Garmin LiveTrack",
         "data": {
-          "garmin_enabled": "Use Garmin LiveTrack",
+          "livetrack_enabled": "Read LiveTrack emails directly",
+          "livetrack_auto_start": "Start a run when a LiveTrack session begins",
+          "garmin_enabled": "Use Garmin LiveTrack (separate integration)",
           "garmin_sensor_entity": "LiveTrack sensor",
           "garmin_prefix": "Session prefix filter",
           "watch_auto_start": "Start a run when the watch does",
           "trust_watch_distance": "Trust the watch's distance over phone GPS"
+        },
+        "data_description": {
+          "livetrack_enabled": "Built in, with no second integration needed. Point Home Assistant's IMAP integration at the mailbox that receives Garmin's LiveTrack invitations and this reads them itself, then follows the session for position, heart rate, cadence, power and watch distance.",
+          "livetrack_auto_start": "Starts the run as soon as the session produces its first point, which is a few seconds after pressing start on the watch."
         }
       },
       "routes": {
@@ -200,6 +210,7 @@
       "average_heart_rate": { "name": "Average heart rate" },
       "max_heart_rate": { "name": "Max heart rate" },
       "cadence": { "name": "Cadence" },
+      "power": { "name": "Power" },
       "elevation_gain": { "name": "Elevation gain" },
       "calories": { "name": "Calories" },
       "eta": { "name": "ETA" },

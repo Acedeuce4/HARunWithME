@@ -59,6 +59,9 @@ CONF_GARMIN_SENSOR: Final = "garmin_sensor_entity"
 CONF_TRUST_WATCH_DISTANCE: Final = "trust_watch_distance"
 CONF_WATCH_AUTO_START: Final = "watch_auto_start"
 
+CONF_LIVETRACK_ENABLED: Final = "livetrack_enabled"
+CONF_LIVETRACK_AUTO_START: Final = "livetrack_auto_start"
+
 CONF_ZONE_AUTO_START: Final = "zone_auto_start"
 CONF_HIGH_ACCURACY_SERVICE: Final = "high_accuracy_notify_service"
 

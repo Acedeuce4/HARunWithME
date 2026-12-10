@@ -32,6 +32,8 @@ from .const import (
     CONF_HIGH_ACCURACY_SERVICE,
     CONF_LEGACY_NOTIFY_SERVICES,
     CONF_LIVE_ACTIVITY,
+    CONF_LIVETRACK_AUTO_START,
+    CONF_LIVETRACK_ENABLED,
     CONF_MAX_GPS_ACCURACY,
     CONF_MAX_SPEED,
     CONF_MIN_MOVE_DISTANCE,
@@ -83,6 +85,7 @@ from .const import (
     RunStatus,
 )
 from .live_activity import LiveActivityConfig, LiveActivityManager
+from .livetrack import WATCHED_RUNNER
 from .metrics import REJECT_JITTER, MetricsConfig, MetricsEngine, pace_from_speed
 from .models import HistoryStats, Route, RunData, RunSummary, TrackPoint
 from .notifier import (
@@ -109,6 +112,7 @@ from .routes import (
 from .sources import RunSource
 from .sources.companion import CompanionSource
 from .sources.garmin_livetrack import GarminLiveTrackSource
+from .sources.livetrack import LiveTrackSource
 from .storage import ActiveRunStore, RunHistoryStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -158,6 +162,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
         self._sources: list[RunSource] = []
         self._companion: CompanionSource | None = None
         self._garmin: GarminLiveTrackSource | None = None
+        self._livetrack: LiveTrackSource | None = None
 
         self._run_id: str | None = None
         self._started_at: datetime | None = None
@@ -167,6 +172,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
 
         self._live_hr: int | None = None
         self._live_cadence: int | None = None
+        self._live_power: int | None = None
         self._battery_level: int | None = None
         self._battery_alerted = False
         self._stalled = False
@@ -273,6 +279,11 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
                 self._option(CONF_WAYPOINT_INTERVAL, DEFAULT_WAYPOINT_INTERVAL)
             )
 
+    @property
+    def livetrack(self) -> LiveTrackSource | None:
+        """The built-in LiveTrack source, when it is configured."""
+        return self._livetrack
+
     def _apply_live_activity_config(self, legacy_services: list[str]) -> None:
         """Point the live activity at every phone that can show one.
 
@@ -341,6 +352,15 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
                 auto_start=bool(self._option(CONF_WATCH_AUTO_START, True)),
             )
             self._sources.append(self._garmin)
+
+        if self._option(CONF_LIVETRACK_ENABLED, False):
+            self._livetrack = LiveTrackSource(
+                self.hass,
+                self,
+                runner=WATCHED_RUNNER,
+                auto_start=bool(self._option(CONF_LIVETRACK_AUTO_START, True)),
+            )
+            self._sources.append(self._livetrack)
 
         for source in self._sources:
             await source.async_setup()
@@ -736,7 +756,10 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
 
     @callback
     def handle_vitals(
-        self, heart_rate: int | None = None, cadence: int | None = None
+        self,
+        heart_rate: int | None = None,
+        cadence: int | None = None,
+        power: int | None = None,
     ) -> None:
         """Cache the live vitals; the tick samples them into the averages."""
         changed = False
@@ -745,6 +768,9 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
             changed = True
         if cadence is not None and cadence != self._live_cadence:
             self._live_cadence = cadence
+            changed = True
+        if power is not None and power != self._live_power:
+            self._live_power = power
             changed = True
         if changed:
             self.async_set_updated_data(self._build_snapshot())
@@ -1114,6 +1140,7 @@ class RunCoordinator(DataUpdateCoordinator[RunData]):
             cadence=(
                 self._live_cadence if self._live_cadence is not None else engine.cadence
             ),
+            power=self._live_power,
             elevation_gain_m=engine.elevation_gain_m,
             calories=engine.calories,
             eta=eta,

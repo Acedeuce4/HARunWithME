@@ -1,7 +1,7 @@
 {
   "domain": "run_with_me",
   "name": "RunWithMe",
-  "after_dependencies": ["device_tracker", "mobile_app", "notify", "person"],
+  "after_dependencies": ["device_tracker", "imap", "mobile_app", "notify", "person"],
   "codeowners": ["@Acedeuce4"],
   "config_flow": true,
   "dependencies": ["file_upload"],

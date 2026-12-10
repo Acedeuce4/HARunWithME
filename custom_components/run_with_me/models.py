@@ -39,6 +39,8 @@ class TrackPoint:
     accuracy: float | None = None
     heart_rate: int | None = None
     cadence: int | None = None
+    power: int | None = None
+    """Watts, when the source reports it. Watch-only; a phone cannot."""
     speed: float | None = None
     """Speed in m/s as reported by the source, when available."""
     source_distance: float | None = None
@@ -60,6 +62,8 @@ class TrackPoint:
             data["hr"] = self.heart_rate
         if self.cadence is not None:
             data["cad"] = self.cadence
+        if self.power is not None:
+            data["pwr"] = self.power
         if self.speed is not None:
             data["spd"] = round(self.speed, 2)
         if self.source != "companion":
@@ -82,6 +86,7 @@ class TrackPoint:
             accuracy=data.get("acc"),
             heart_rate=data.get("hr"),
             cadence=data.get("cad"),
+            power=data.get("pwr"),
             speed=data.get("spd"),
             source=data.get("src", "companion"),
         )
@@ -319,6 +324,7 @@ class RunData:
     avg_heart_rate: int | None = None
     max_heart_rate: int | None = None
     cadence: int | None = None
+    power: int | None = None
 
     elevation_gain_m: float = 0.0
     calories: int | None = None

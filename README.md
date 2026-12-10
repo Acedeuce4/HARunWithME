@@ -193,7 +193,8 @@ run at 20× does not send 20× the pushes.
 ## Using a Garmin watch
 
 Your watch's start button can start a run here, and the watch can supply heart
-rate, cadence and distance — but not directly.
+rate, cadence, power and distance — but not directly. There are two ways to get
+it, and only one is needed.
 
 Garmin **LiveTrack** emails a session link the moment you press start, and the
 session feed carries live position, heart rate, cadence, distance and speed from
@@ -201,7 +202,43 @@ the watch. The separate
 [ha-garmin-livetrack-monitor](https://github.com/aikrana/ha-garmin-livetrack-monitor)
 integration watches an inbox for those emails and polls the session.
 
-### Installing the monitor
+### Option A: built in, reading the emails itself
+
+No second integration. Home Assistant's own
+[IMAP integration](https://www.home-assistant.io/integrations/imap/) watches the
+mailbox; RunWithMe recognises the invitation and takes it from there.
+
+1. In Garmin Connect, enable **LiveTrack auto-start** and add an email address
+   as a recipient.
+2. Add the **IMAP** integration pointed at that mailbox. The defaults are fine;
+   RunWithMe does not need the message body in the event, because it fetches
+   the full message itself when the link is not in there.
+3. In RunWithMe's **Garmin LiveTrack** options, turn on **Read LiveTrack emails
+   directly**.
+
+Press start on the watch and the chain runs: Garmin emails
+`Watch <name>'s LiveTrack`, the IMAP integration fires `imap_content`,
+RunWithMe matches the subject, pulls the session link out of the body, and polls
+the session every few seconds for as long as the activity lasts. Position, heart
+rate, cadence, power and the watch's own distance all feed the normal entities —
+there is a `power` sensor specifically because the watch reports it and a phone
+cannot.
+
+Three things worth knowing:
+
+- **The runner's name is currently hardcoded** to `Michael`, in
+  `WATCHED_RUNNER` in `custom_components/run_with_me/livetrack.py`. Matching is
+  on words, not punctuation, so the apostrophe and the casing do not matter.
+- **Only invitations from the last five minutes are acted on.** Garmin sends
+  one when the activity starts, so anything older is a previous run or a replay.
+  A message with no readable date counts as recent.
+- **Nothing from an email is fetched as-is.** The session id and token are
+  taken from a pattern that admits word characters only, and the request URL is
+  rebuilt from a hardcoded `livetrack.garmin.com`. Anyone who can post to the
+  watched mailbox controls that body, and this is what stops them pointing it
+  somewhere else.
+
+### Option B: installing the separate monitor
 
 It is a separate integration with its own domain, `garmin_livetrack`, installed
 the same way as this one.
@@ -227,7 +264,7 @@ Then add a tracked person: their **full name exactly as it appears in the
 LiveTrack email**, an entity prefix, and a poll interval (6 s is the default).
 Passcode-protected sessions are not supported.
 
-### Wiring it to RunWithMe
+### Wiring the monitor to RunWithMe
 
 1. In Garmin Connect, enable LiveTrack auto-start and add the email address the
    monitor reads as a recipient.
@@ -246,12 +283,19 @@ Passcode-protected sessions are not supported.
 With that in place, pressing start on the watch starts a run within about 15
 seconds, and the watch's distance replaces phone GPS — materially more accurate.
 
-Caveats worth knowing before you rely on it: LiveTrack is an unofficial,
-undocumented Garmin API that can change without notice, and it needs your
-phone's data connection during the run. RunWithMe therefore treats it as an
-optional *source*. Everything works with the phone alone; the Garmin path only
-adds to it. A Garmin Connect IQ app posting to a Home Assistant webhook would
-be the robust alternative, and is not part of this integration.
+Caveats worth knowing before you rely on either option: LiveTrack is an
+unofficial, undocumented Garmin API that can change without notice, it sits
+behind Cloudflare, and it needs your phone's data connection during the run.
+RunWithMe therefore treats it as an optional *source*. Everything works with the
+phone alone; the Garmin path only adds to it. A Garmin Connect IQ app posting to
+a Home Assistant webhook would be the robust alternative, and is not part of
+this integration.
+
+The built-in reader talks to the same endpoints the LiveTrack web viewer uses,
+and lifts a CSRF token from the viewer's page the way the viewer does. If
+Cloudflare starts challenging those requests, polling will fail with HTTP 403
+and the log will say so; that is the known fragile point, and option B exists
+partly because it carries a Cloudflare workaround this does not.
 
 **Tested against** `ha-garmin-livetrack-monitor` as documented at the time of
 writing: the events `garmin_livetrack_activity_started`, `_point_received` and
@@ -423,7 +467,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-119 tests, split in two groups. The metric, route and waypoint tests only need
+173 tests, split in two groups. The metric, route and waypoint tests only need
 `homeassistant` importable. The config-flow, coordinator, dashboard and extras
 tests drive a real instance through `pytest-homeassistant-custom-component` and
 skip themselves without it.

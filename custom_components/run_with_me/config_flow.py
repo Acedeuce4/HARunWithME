@@ -30,6 +30,8 @@ from .const import (
     CONF_HIGH_ACCURACY_SERVICE,
     CONF_LEGACY_NOTIFY_SERVICES,
     CONF_LIVE_ACTIVITY,
+    CONF_LIVETRACK_AUTO_START,
+    CONF_LIVETRACK_ENABLED,
     CONF_MAX_GPS_ACCURACY,
     CONF_MAX_SPEED,
     CONF_MIN_MOVE_DISTANCE,
@@ -127,6 +129,8 @@ SOURCE_KEYS = (
     CONF_ZONE_AUTO_START,
 )
 GARMIN_KEYS = (
+    CONF_LIVETRACK_ENABLED,
+    CONF_LIVETRACK_AUTO_START,
     CONF_GARMIN_ENABLED,
     CONF_GARMIN_SENSOR,
     CONF_GARMIN_PREFIX,
@@ -229,6 +233,14 @@ def _garmin_schema(defaults: dict[str, Any]) -> vol.Schema:
     """Schema for the optional Garmin LiveTrack source."""
     return vol.Schema(
         {
+            vol.Optional(
+                CONF_LIVETRACK_ENABLED,
+                default=defaults.get(CONF_LIVETRACK_ENABLED, False),
+            ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_LIVETRACK_AUTO_START,
+                default=defaults.get(CONF_LIVETRACK_AUTO_START, True),
+            ): selector.BooleanSelector(),
             vol.Optional(
                 CONF_GARMIN_ENABLED, default=defaults.get(CONF_GARMIN_ENABLED, False)
             ): selector.BooleanSelector(),

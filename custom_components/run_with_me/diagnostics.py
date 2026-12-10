@@ -66,6 +66,20 @@ async def async_get_config_entry_diagnostics(
             "can_push": coordinator.live_activity.enabled,
             "showing": coordinator.live_activity.active,
         },
+        # Whether the LiveTrack chain got as far as a session is the first
+        # thing worth knowing when the watch button does nothing.
+        "livetrack": {
+            "enabled": coordinator.livetrack is not None,
+            "listening": coordinator.livetrack.available
+            if coordinator.livetrack
+            else False,
+            "following_session": bool(
+                coordinator.livetrack and coordinator.livetrack.session_id
+            ),
+            "receiving": bool(
+                coordinator.livetrack and coordinator.livetrack.receiving
+            ),
+        },
         "notify_targets": {
             "follower_entities": coordinator.notifier.targets.follower_entities,
             "legacy_services": coordinator.notifier.targets.legacy_services,
