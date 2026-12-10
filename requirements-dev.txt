@@ -1,0 +1,8 @@
+# Development and test dependencies.
+#
+# pytest-homeassistant-custom-component pins a matching Home Assistant release,
+# so it brings homeassistant, pytest and the async fixtures with it. Pin it when
+# you want reproducible runs against one HA version.
+pytest-homeassistant-custom-component
+gpxpy==1.6.2
+ruff

@@ -1,2 +1,306 @@
-# HARunWithME
-Home assistant integration that sends live updates while running
+# RunWithMe
+
+A Home Assistant custom integration that lets the people in your household
+follow your run while you are out on it.
+
+It tracks a runner through the Home Assistant Companion app, computes live
+running metrics, pushes waypoint notifications with an ETA to a chosen set of
+followers, and saves each finished run as a GPX file with splits and personal
+records.
+
+Everything stays inside Home Assistant. There is no public share link and
+nothing is uploaded anywhere.
+
+---
+
+## What you get
+
+**Three run modes**
+
+| Mode | What bounds the run | ETA |
+|---|---|---|
+| Free run | Nothing — runs until you stop it | — |
+| Distance target | A distance you set, e.g. 10 km | yes |
+| GPX route | An imported route; progress is measured along it | yes |
+
+**Live entities** (one set per runner)
+
+Distance, remaining distance, progress, elapsed time, moving time, speed,
+average speed, pace, average pace, last split pace, heart rate, average and max
+heart rate, cadence, elevation gain, calories, ETA, remaining time, next
+waypoint, splits — plus weekly and monthly totals, 5K and 10K personal records,
+and your longest run.
+
+Also a `device_tracker` that mirrors your filtered position (so the map trail is
+clean), binary sensors for active/paused/stalled, buttons for start, pause,
+stop and lap, selects for mode and route, numbers for the target and waypoint
+interval, switches for muting followers and forcing high-accuracy GPS, and an
+image entity holding a thumbnail of your last route.
+
+**Follower notifications**
+
+```
+🏃 Michiel
+5.0 km done
+Pace 5:12 /km · avg 5:20 /km · HR 158
+7.0 km to go · ETA 14:32 (37 min)
+```
+
+Sent at the start, at each waypoint, at halfway, in the final kilometre, and at
+the finish with the full split table. The waypoint interval scales itself: every
+1 km up to a 5 km target, 2 km up to 15 km, 5 km beyond — or set it yourself.
+
+**Safety**
+
+- **Stalled**: no movement for 5 minutes, or no location data at all, alerts
+  your followers once. Twenty minutes of that and the run is saved and closed
+  rather than left open forever.
+- **Battery**: if you pick your phone's battery sensor, followers are warned
+  once below 15% — before tracking dies with it.
+
+---
+
+## Installation
+
+### HACS (recommended)
+
+1. HACS → three-dot menu → **Custom repositories**.
+2. Add this repository's URL, category **Integration**.
+3. Install **RunWithMe**, then restart Home Assistant.
+
+### Manual
+
+Copy `custom_components/run_with_me` into your `config/custom_components/`
+directory and restart Home Assistant.
+
+## Setup
+
+**Settings → Devices & services → Add integration → RunWithMe.**
+
+The flow has four steps. Add the integration once per runner — each entry gets
+its own entities, followers and history.
+
+1. **Runner** — a name, and the `person` or `device_tracker` entity fed by the
+   Companion app.
+2. **Followers** — the `notify` entities that receive updates. If a phone only
+   exposes a legacy `notify.mobile_app_*` action and no notify entity, put its
+   name (without the `notify.` prefix) in the legacy field instead.
+3. **Heart rate and extras** — all optional: heart-rate sensor, cadence sensor,
+   phone battery sensor, and your Companion app's notify service name (for
+   example `mobile_app_pixel_8`), which lets RunWithMe request a fresh fix and
+   raise location accuracy for the duration of a run.
+4. **Garmin LiveTrack** — optional, see below.
+
+Everything else lives under **Configure** on the integration entry: run
+defaults, safety thresholds, GPS filtering, and GPX route uploads.
+
+---
+
+## Using a Garmin watch
+
+Your watch's start button can start a run here, and the watch can supply heart
+rate, cadence and distance — but not directly.
+
+Garmin **LiveTrack** emails a session link the moment you press start, and the
+session feed carries live position, heart rate, cadence, distance and speed from
+the watch. The separate
+[ha-garmin-livetrack-monitor](https://github.com/aikrana/ha-garmin-livetrack-monitor)
+integration watches an inbox for those emails and polls the session.
+
+To wire it up:
+
+1. In Garmin Connect, enable LiveTrack auto-start and add an email address that
+   Home Assistant's IMAP integration can read.
+2. Install and configure `ha-garmin-livetrack-monitor`.
+3. In RunWithMe's **Garmin LiveTrack** options, enable the source and point it
+   at the `sensor.garmin_livetrack_*` entity for this runner.
+
+With that in place, pressing start on the watch starts a run within about 15
+seconds, and **Trust the watch's distance** makes distance come from the watch
+instead of phone GPS — materially more accurate.
+
+Caveats worth knowing before you rely on it: LiveTrack is an unofficial,
+undocumented Garmin API that can change without notice, and it needs your
+phone's data connection during the run. RunWithMe therefore treats it as an
+optional *source*. Everything works with the phone alone; the Garmin path only
+adds to it. A Garmin Connect IQ app posting to a Home Assistant webhook would
+be the robust alternative, and is not part of this integration.
+
+**Tested against** `ha-garmin-livetrack-monitor` as documented at the time of
+writing. Its event payload shape is not a published contract, so RunWithMe
+matches field names loosely (`heartrate`/`heart_rate`/`hr`, `distance_km`/
+`distance_m`, …) and falls back to reading the sensor's attributes. If your
+version sends something different, enable debug logging and open an issue.
+
+---
+
+## Why your distance is not your phone's distance
+
+Raw `device_tracker` updates inflate distance by 5–15% if you just add up the
+gaps between them. RunWithMe filters every sample before it counts, and these
+thresholds are adjustable under **Configure → Run defaults, safety and GPS
+filtering**:
+
+| Rule | Default | What it stops |
+|---|---|---|
+| Reject fixes worse than | 30 m accuracy | Indoor and tunnel garbage |
+| Ignore movement smaller than | 5 m (or half the reported accuracy) | Standing-still drift |
+| Reject implied speed above | 10 m/s | Cell-tower teleports |
+| Out-of-order timestamps | — | Duplicate and replayed updates |
+
+Beyond that:
+
+- **Moving time** only counts seconds where you were actually moving, so a red
+  light does not wreck your average pace. **Elapsed time** counts everything
+  except deliberate pauses.
+- **Current pace** is averaged over the trailing 500 m. Instantaneous pace from
+  consecutive GPS fixes is far too noisy to notify people about.
+- **Elevation gain** ignores climbs smaller than 3 m, which is mostly
+  barometric noise.
+- **Calories** are a distance-and-weight estimate (`weight × km × 1.036`), not
+  a heart-rate model. Treat it as indicative.
+
+Pace sensors report **seconds** per km (or mile) so they graph properly, and
+carry the human-readable `5:12` in their `formatted` attribute — which is what
+the example dashboard displays.
+
+---
+
+## Testing it without going outside
+
+The `run_with_me.replay_gpx` action replays a GPX file as simulated location
+updates:
+
+```yaml
+action: run_with_me.replay_gpx
+data:
+  path: /media/routes/test_10k.gpx
+  speed_multiplier: 20
+  inject_heart_rate: true
+```
+
+A 50-minute run plays through in two and a half minutes. Distance, pace and
+splits still use the GPX's own timing, so the numbers come out exactly as they
+would on the road — only the waiting is compressed. This is the fastest way to
+check your dashboard, your notifications and your follower list actually work.
+
+The path must be inside a directory listed in `allowlist_external_dirs` in
+`configuration.yaml`.
+
+---
+
+## Dashboard
+
+Don't hand-write one. Run the **Generate dashboard** action and it builds a
+complete view for *your* runner name:
+
+```yaml
+action: run_with_me.generate_dashboard
+```
+
+Run it from Developer tools → Actions and the response contains ready-to-paste
+YAML: live map with trail, a status header with pace and ETA, a pace and
+heart-rate glance, control buttons, the split table, weekly totals, personal
+records, the route thumbnail and a pace/HR graph.
+
+Paste it into Settings → Dashboards → Add dashboard → New from scratch →
+three-dot menu → Raw configuration editor.
+
+Entity IDs come from the entity registry, not from guessing at your runner's
+name, so the result is correct whether you called yourself Michiel or Sofie —
+and it stays correct if you later rename individual entities by hand. With two
+runners configured, run it once per runner (or omit the Runner field to get
+both in one response).
+
+To save it straight to a file instead:
+
+```yaml
+action: run_with_me.generate_dashboard
+data:
+  path: /media/run_dashboard.yaml
+```
+
+The directory must be listed in `allowlist_external_dirs` in
+`configuration.yaml`. The template itself lives at
+`custom_components/run_with_me/dashboard_template.yaml` if you want to adapt
+it — `<<key>>` placeholders are substituted with entity IDs, where `key` is an
+entity's unique-id suffix such as `distance` or `start_run`.
+
+---
+
+## Actions
+
+| Action | What it does |
+|---|---|
+| `run_with_me.start_run` | Start a run; optionally set mode, route, target and whether to notify |
+| `run_with_me.stop_run` | Finish, save the GPX, send the summary |
+| `run_with_me.pause_run` / `resume_run` | Pause and resume |
+| `run_with_me.lap` | Close the current split early |
+| `run_with_me.import_route` | Add a GPX route from an upload or a local path |
+| `run_with_me.delete_run` | Remove a run from history |
+| `run_with_me.replay_gpx` | Replay a GPX for testing |
+| `run_with_me.generate_dashboard` | Build a dashboard wired to this runner's entities |
+
+All of them take an optional `config_entry_id` (or any `entity_id` of the
+runner). You can leave it out when only one runner is configured.
+
+## Events
+
+Use these to drive your own automations — TTS announcements, lights, whatever.
+
+| Event | Fired when |
+|---|---|
+| `run_with_me_started` | A run begins, with mode, route and what triggered it |
+| `run_with_me_waypoint` | A milestone is reached, with ETA, remaining distance and pace |
+| `run_with_me_lap` | The lap button or action is used |
+| `run_with_me_paused` / `run_with_me_resumed` | Pause state changes |
+| `run_with_me_stalled` | No movement, or no location data, past the timeout |
+| `run_with_me_finished` | A run ends, with totals and the saved GPX path |
+
+---
+
+## Where your data lives
+
+| What | Where |
+|---|---|
+| Imported routes | `config/run_with_me/routes/*.gpx` |
+| Finished runs | `config/run_with_me/runs/*.gpx` |
+| Run history and records | `.storage/run_with_me.<entry>.history` |
+| In-flight run | `.storage/run_with_me.<entry>.active` |
+
+That last one is why restarting Home Assistant mid-run resumes the run instead
+of losing it, with distance, splits and already-sent waypoints intact.
+
+**On privacy:** route maps are exposed through an authenticated `image` entity.
+Nothing is written to `config/www/` — files under `/local/` are served with no
+authentication to anyone who can reach your Home Assistant URL, which would be
+a poor place to put a map of where you run. The diagnostics download redacts
+coordinates and tracks for the same reason.
+
+---
+
+## Development
+
+Requires Home Assistant 2025.1 or newer, which is what it is built and tested
+against.
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pytest
+```
+
+95 tests, split in two groups. The metric, route and waypoint tests only need
+`homeassistant` importable. The config-flow, coordinator, dashboard and extras
+tests drive a real instance through `pytest-homeassistant-custom-component` and
+skip themselves without it.
+
+Run `pytest tests/test_metrics.py` while changing the filtering or pace maths —
+it checks that a synthetic 10 km track measures 10 km to within 1%, that jitter
+and teleports are rejected, and that splits fire exactly once.
+
+**On Windows**, `tests/conftest.py` disables the test harness's socket block.
+The harness allows only AF_UNIX sockets to keep tests offline, but Windows
+asyncio builds its event loop with an AF_INET `socketpair()`, so the block stops
+any event loop from being created at all. Linux and CI keep the offline
+guarantee.

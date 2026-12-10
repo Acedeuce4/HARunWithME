@@ -1,0 +1,412 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Who are we tracking?",
+        "description": "Add one runner per configuration entry. Each entry gets its own entities, followers and history.",
+        "data": {
+          "runner_name": "Runner name",
+          "tracked_entity": "Tracked entity"
+        },
+        "data_description": {
+          "tracked_entity": "The person or device_tracker whose location comes from the Home Assistant Companion app."
+        }
+      },
+      "followers": {
+        "title": "Who gets updates?",
+        "description": "Followers receive a notification at the start, at each waypoint with an ETA, on safety alerts and at the finish.",
+        "data": {
+          "follower_entities": "Follower notify entities",
+          "legacy_notify_services": "Legacy notify services",
+          "notify_runner": "Also notify the runner",
+          "runner_notify_entity": "Runner's notify entity"
+        },
+        "data_description": {
+          "legacy_notify_services": "For setups where a phone only has a notify.mobile_app_* action and no notify entity. Enter the name without the notify. prefix.",
+          "runner_notify_entity": "Where the runner's own copy of each update goes."
+        }
+      },
+      "sources": {
+        "title": "Heart rate and extras",
+        "description": "All optional. Leave blank to track distance, pace and elevation from the phone alone.",
+        "data": {
+          "heart_rate_entity": "Heart rate sensor",
+          "cadence_entity": "Cadence sensor",
+          "battery_entity": "Runner's phone battery sensor",
+          "high_accuracy_notify_service": "Companion app notify service",
+          "zone_auto_start": "Auto-start when leaving home and running"
+        },
+        "data_description": {
+          "battery_entity": "Used to warn followers before tracking dies with the battery.",
+          "high_accuracy_notify_service": "For example mobile_app_pixel_8. Lets the integration request a fresh fix and raise location accuracy for the duration of a run.",
+          "zone_auto_start": "Starts a run after 60 seconds of sustained running speed outside the home zone."
+        }
+      },
+      "garmin": {
+        "title": "Garmin LiveTrack (optional)",
+        "description": "Requires the separate ha-garmin-livetrack-monitor integration. With it, pressing start on the watch starts the run here, and heart rate, cadence and watch distance come from the watch instead of the phone. It relies on an unofficial Garmin API and your phone's data connection.",
+        "data": {
+          "garmin_enabled": "Use Garmin LiveTrack",
+          "garmin_sensor_entity": "LiveTrack sensor",
+          "garmin_prefix": "Session prefix filter",
+          "watch_auto_start": "Start a run when the watch does",
+          "trust_watch_distance": "Trust the watch's distance over phone GPS"
+        },
+        "data_description": {
+          "garmin_sensor_entity": "The sensor.garmin_livetrack_* entity for this runner. Used as a fallback feed when the integration's events carry less detail.",
+          "garmin_prefix": "Only needed when several LiveTrack sessions are configured."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "That entity is already tracked by another RunWithMe entry."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "RunWithMe options",
+        "menu_options": {
+          "tuning": "Run defaults, safety and GPS filtering",
+          "followers": "Followers and notifications",
+          "sources": "Heart rate and extras",
+          "garmin": "Garmin LiveTrack",
+          "routes": "GPX routes"
+        }
+      },
+      "tuning": {
+        "title": "Run defaults, safety and GPS filtering",
+        "description": "The GPS filters are what keep distance honest. Raising the accuracy limit or lowering the minimum movement will inflate your distance.",
+        "data": {
+          "default_mode": "Default run mode",
+          "default_target_distance": "Default distance target",
+          "waypoint_interval": "Waypoint interval (0 = automatic)",
+          "stall_timeout": "Alert after no movement for",
+          "stall_distance": "Movement that counts as moving",
+          "auto_stop_timeout": "Auto-finish after no movement for",
+          "battery_threshold": "Warn followers below battery",
+          "weight_kg": "Runner weight (for the calorie estimate)",
+          "max_gps_accuracy": "Reject fixes worse than",
+          "min_move_distance": "Ignore movement smaller than",
+          "max_speed": "Reject implied speed above",
+          "moving_speed_threshold": "Count as moving above",
+          "pace_window": "Pace smoothing window",
+          "split_distance": "Split distance"
+        },
+        "data_description": {
+          "waypoint_interval": "Automatic uses 1 km up to a 5 km target, 2 km up to 15 km, then 5 km.",
+          "pace_window": "Current pace is averaged over this trailing distance. Shorter reacts faster but reads noisier."
+        }
+      },
+      "followers": {
+        "title": "Followers and notifications",
+        "data": {
+          "follower_entities": "Follower notify entities",
+          "legacy_notify_services": "Legacy notify services",
+          "notify_runner": "Also notify the runner",
+          "runner_notify_entity": "Runner's notify entity"
+        }
+      },
+      "sources": {
+        "title": "Heart rate and extras",
+        "data": {
+          "heart_rate_entity": "Heart rate sensor",
+          "cadence_entity": "Cadence sensor",
+          "battery_entity": "Runner's phone battery sensor",
+          "high_accuracy_notify_service": "Companion app notify service",
+          "zone_auto_start": "Auto-start when leaving home and running"
+        }
+      },
+      "garmin": {
+        "title": "Garmin LiveTrack",
+        "data": {
+          "garmin_enabled": "Use Garmin LiveTrack",
+          "garmin_sensor_entity": "LiveTrack sensor",
+          "garmin_prefix": "Session prefix filter",
+          "watch_auto_start": "Start a run when the watch does",
+          "trust_watch_distance": "Trust the watch's distance over phone GPS"
+        }
+      },
+      "routes": {
+        "title": "GPX routes",
+        "menu_options": {
+          "add_route": "Upload a GPX route",
+          "remove_route": "Remove routes"
+        }
+      },
+      "add_route": {
+        "title": "Upload a GPX route",
+        "description": "The file is parsed before it is stored, so an unusable GPX never lands in your configuration.",
+        "data": {
+          "file": "GPX file",
+          "name": "Route name"
+        },
+        "data_description": {
+          "name": "Leave blank to use the track name from the file."
+        }
+      },
+      "remove_route": {
+        "title": "Remove routes",
+        "data": {
+          "routes": "Routes to delete"
+        }
+      }
+    },
+    "error": {
+      "invalid_gpx": "That file could not be read as a GPX route.",
+      "import_failed": "The route could not be imported. Check the Home Assistant log."
+    },
+    "abort": {
+      "no_routes": "No routes have been imported yet."
+    }
+  },
+  "selector": {
+    "run_mode": {
+      "options": {
+        "free": "Free run",
+        "distance": "Distance target",
+        "gpx": "GPX route"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "idle": "Idle",
+          "active": "Running",
+          "paused": "Paused",
+          "finished": "Finished"
+        }
+      },
+      "distance": { "name": "Distance" },
+      "remaining_distance": { "name": "Remaining distance" },
+      "progress": { "name": "Progress" },
+      "elapsed_time": { "name": "Elapsed time" },
+      "moving_time": { "name": "Moving time" },
+      "current_speed": { "name": "Speed" },
+      "average_speed": { "name": "Average speed" },
+      "current_pace": { "name": "Pace" },
+      "average_pace": { "name": "Average pace" },
+      "last_split_pace": { "name": "Last split pace" },
+      "heart_rate": { "name": "Heart rate" },
+      "average_heart_rate": { "name": "Average heart rate" },
+      "max_heart_rate": { "name": "Max heart rate" },
+      "cadence": { "name": "Cadence" },
+      "elevation_gain": { "name": "Elevation gain" },
+      "calories": { "name": "Calories" },
+      "eta": { "name": "ETA" },
+      "remaining_time": { "name": "Remaining time" },
+      "next_waypoint": { "name": "Next waypoint" },
+      "splits": { "name": "Splits" },
+      "runs_this_week": { "name": "Runs this week" },
+      "distance_this_week": { "name": "Distance this week" },
+      "distance_this_month": { "name": "Distance this month" },
+      "pr_5k": { "name": "Personal record 5K" },
+      "pr_10k": { "name": "Personal record 10K" },
+      "longest_run": { "name": "Longest run" },
+      "last_run_summary": { "name": "Last run" }
+    },
+    "binary_sensor": {
+      "run_active": { "name": "Run active" },
+      "paused": { "name": "Paused" },
+      "stalled": { "name": "Stalled" }
+    },
+    "button": {
+      "start_run": { "name": "Start run" },
+      "pause_resume": { "name": "Pause or resume" },
+      "stop_run": { "name": "Stop run" },
+      "lap": { "name": "Lap" }
+    },
+    "select": {
+      "run_mode": {
+        "name": "Run mode",
+        "state": {
+          "free": "Free run",
+          "distance": "Distance target",
+          "gpx": "GPX route"
+        }
+      },
+      "route": { "name": "Route" }
+    },
+    "number": {
+      "target_distance": { "name": "Target distance" },
+      "waypoint_interval": { "name": "Waypoint interval" }
+    },
+    "switch": {
+      "notify_followers": { "name": "Notify followers" },
+      "high_accuracy": { "name": "High accuracy tracking" }
+    },
+    "device_tracker": {
+      "runner": { "name": "Position" }
+    },
+    "image": {
+      "route_map": { "name": "Last route" }
+    }
+  },
+  "services": {
+    "start_run": {
+      "name": "Start run",
+      "description": "Starts tracking a run.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to act on. Optional when only one is configured."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Alternative to Runner: any entity belonging to the runner."
+        },
+        "mode": {
+          "name": "Mode",
+          "description": "Free run, distance target or GPX route."
+        },
+        "route": {
+          "name": "Route",
+          "description": "Slug of an imported GPX route, for GPX mode."
+        },
+        "target_distance": {
+          "name": "Target distance",
+          "description": "Distance target in kilometres, for distance mode."
+        },
+        "notify": {
+          "name": "Notify followers",
+          "description": "Whether followers receive updates for this run."
+        }
+      }
+    },
+    "stop_run": {
+      "name": "Stop run",
+      "description": "Finishes the run, saves its GPX and sends the summary.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to act on."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity belonging to the runner."
+        }
+      }
+    },
+    "pause_run": {
+      "name": "Pause run",
+      "description": "Pauses the run; paused time is excluded from elapsed time.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to act on."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity belonging to the runner."
+        }
+      }
+    },
+    "resume_run": {
+      "name": "Resume run",
+      "description": "Resumes a paused run.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to act on."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity belonging to the runner."
+        }
+      }
+    },
+    "lap": {
+      "name": "Lap",
+      "description": "Closes the current split early, like a lap button.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to act on."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Any entity belonging to the runner."
+        }
+      }
+    },
+    "import_route": {
+      "name": "Import route",
+      "description": "Adds a GPX route, from an upload or a local file.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to add the route to."
+        },
+        "file": {
+          "name": "GPX file",
+          "description": "An uploaded GPX file."
+        },
+        "path": {
+          "name": "Path",
+          "description": "Path to a GPX file. Must be inside a directory listed in allowlist_external_dirs."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Route name. Defaults to the track name in the file."
+        }
+      }
+    },
+    "delete_run": {
+      "name": "Delete run",
+      "description": "Removes a run from history. The saved GPX file is left in place.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to act on."
+        },
+        "run_id": {
+          "name": "Run ID",
+          "description": "The run's ID, as shown on the Last run sensor."
+        }
+      }
+    },
+    "generate_dashboard": {
+      "name": "Generate dashboard",
+      "description": "Builds a ready-to-paste dashboard for this runner, with the real entity IDs filled in. Returns the YAML in the action's response.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to build a dashboard for. Optional when only one is configured."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "Alternative to Runner: any entity belonging to the runner."
+        },
+        "path": {
+          "name": "Path",
+          "description": "Optional file to write the YAML to. Must be inside a directory listed in allowlist_external_dirs."
+        }
+      }
+    },
+    "replay_gpx": {
+      "name": "Replay GPX",
+      "description": "Replays a GPX file as simulated location updates, for testing the whole pipeline without going outside.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Runner",
+          "description": "Which RunWithMe entry to replay through."
+        },
+        "path": {
+          "name": "Path",
+          "description": "Path to a GPX file. Must be inside a directory listed in allowlist_external_dirs."
+        },
+        "speed_multiplier": {
+          "name": "Speed multiplier",
+          "description": "How much faster than real time to replay. The metrics still use the GPX's own timing, so distance and pace come out unchanged."
+        },
+        "inject_heart_rate": {
+          "name": "Inject heart rate",
+          "description": "Generate a plausible heart rate so the heart-rate entities are exercised."
+        }
+      }
+    }
+  }
+}

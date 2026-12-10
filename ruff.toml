@@ -1,0 +1,35 @@
+target-version = "py312"
+line-length = 90
+
+[lint]
+select = [
+  "E",    # pycodestyle
+  "F",    # pyflakes
+  "W",    # warnings
+  "I",    # isort
+  "UP",   # pyupgrade
+  "B",    # bugbear
+  "D",    # pydocstyle
+  "ASYNC",
+  "SIM",
+  "RUF",
+]
+ignore = [
+  "D203",  # conflicts with D211
+  "D213",  # conflicts with D212
+  "D401",  # property docstrings read better as "Whether ..." than "Return ..."
+  "E501",  # line length is handled by the formatter
+]
+
+[lint.per-file-ignores]
+# Tests: undocumented test functions are fine, imports follow importorskip, and
+# touching the filesystem inside an async test is not a blocking-IO concern.
+"tests/*" = ["D100", "D103", "E402", "ASYNC230", "ASYNC240"]
+
+[lint.pydocstyle]
+convention = "pep257"
+
+[lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components"]
+combine-as-imports = true

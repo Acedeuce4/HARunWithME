@@ -1,0 +1,5 @@
+# Home Assistant runs on Linux; keep everything LF in the repository and in
+# working copies, so a Windows checkout does not produce CRLF diffs.
+* text=auto eol=lf
+*.png binary
+*.gpx text eol=lf
