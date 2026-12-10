@@ -199,17 +199,50 @@ the watch. The separate
 [ha-garmin-livetrack-monitor](https://github.com/aikrana/ha-garmin-livetrack-monitor)
 integration watches an inbox for those emails and polls the session.
 
-To wire it up:
+### Installing the monitor
 
-1. In Garmin Connect, enable LiveTrack auto-start and add an email address that
-   Home Assistant's IMAP integration can read.
-2. Install and configure `ha-garmin-livetrack-monitor`.
-3. In RunWithMe's **Garmin LiveTrack** options, enable the source and point it
-   at the `sensor.garmin_livetrack_*` entity for this runner.
+It is a separate integration with its own domain, `garmin_livetrack`, installed
+the same way as this one.
+
+- **HACS** — Custom repositories → `https://github.com/aikrana/ha-garmin-livetrack-monitor`,
+  category **Integration** → install **Garmin LiveTrack Monitor** → restart.
+- **Manual** — take `garmin_livetrack.zip` from its latest release and unpack it
+  into `config/custom_components/garmin_livetrack/`, then restart. Same shape as
+  the manual install above: `manifest.json` must land directly in that folder.
+
+Then **Settings → Devices & services → Add integration → Garmin LiveTrack
+Monitor**. It has a config flow; no YAML. Two modes:
+
+- **IMAP email** — the one that makes the watch's start button work. LiveTrack
+  emails a session link when you press start, and the monitor watches an inbox
+  for it. You give it server, port (993), username, password, folder and an age
+  threshold. Gmail needs an app password, not your account password.
+- **Manual** — no email. You hand it a LiveTrack link with
+  `garmin_livetrack.start_tracking`. Fine for testing, but it cannot react to
+  the watch on its own.
+
+Then add a tracked person: their **full name exactly as it appears in the
+LiveTrack email**, an entity prefix, and a poll interval (6 s is the default).
+Passcode-protected sessions are not supported.
+
+### Wiring it to RunWithMe
+
+1. In Garmin Connect, enable LiveTrack auto-start and add the email address the
+   monitor reads as a recipient.
+2. Install and configure the monitor as above, and confirm
+   `sensor.garmin_livetrack_<prefix>` exists and goes `active` when you start an
+   activity.
+3. In RunWithMe's **Garmin LiveTrack** options, enable the source, point it at
+   that sensor, and set the prefix to the same entity prefix you gave the
+   monitor. The prefix is what keeps two runners' sessions apart — it is matched
+   against the `person_id` and `person_name` the monitor puts on its events, so
+   a prefix of `michiel` matches a person named `Michiel Wouters`. Leave it
+   blank if you only track one person.
+4. Optionally turn on **Start a run from the watch** and **Trust the watch's
+   distance**.
 
 With that in place, pressing start on the watch starts a run within about 15
-seconds, and **Trust the watch's distance** makes distance come from the watch
-instead of phone GPS — materially more accurate.
+seconds, and the watch's distance replaces phone GPS — materially more accurate.
 
 Caveats worth knowing before you rely on it: LiveTrack is an unofficial,
 undocumented Garmin API that can change without notice, and it needs your
@@ -219,10 +252,12 @@ adds to it. A Garmin Connect IQ app posting to a Home Assistant webhook would
 be the robust alternative, and is not part of this integration.
 
 **Tested against** `ha-garmin-livetrack-monitor` as documented at the time of
-writing. Its event payload shape is not a published contract, so RunWithMe
+writing: the events `garmin_livetrack_activity_started`, `_point_received` and
+`_activity_ended`. Their payload shape is not a published contract, so RunWithMe
 matches field names loosely (`heartrate`/`heart_rate`/`hr`, `distance_km`/
-`distance_m`, …) and falls back to reading the sensor's attributes. If your
-version sends something different, enable debug logging and open an issue.
+`distance_m`, …), treats an event that names nobody as this runner's, and falls
+back to reading the sensor's attributes. If your version sends something
+different, enable debug logging and open an issue.
 
 ---
 
@@ -386,7 +421,7 @@ python -m venv .venv
 .venv/bin/pytest
 ```
 
-116 tests, split in two groups. The metric, route and waypoint tests only need
+118 tests, split in two groups. The metric, route and waypoint tests only need
 `homeassistant` importable. The config-flow, coordinator, dashboard and extras
 tests drive a real instance through `pytest-homeassistant-custom-component` and
 skip themselves without it.

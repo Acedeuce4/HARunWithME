@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import logging
+import re
 from typing import Any
 
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -33,6 +34,15 @@ _LOGGER = logging.getLogger(__name__)
 
 STATE_ACTIVE = "active"
 STATE_FINISHED = "finished"
+
+# Where the monitor says who an event is about. The first two are what it
+# actually sends; the rest are kept for other or older versions.
+IDENTITY_KEYS = ("person_id", "person_name", "prefix", "person", "name", "entry_id")
+
+
+def _normalise_identity(value: str) -> str:
+    """Reduce a name or prefix to a comparable slug."""
+    return re.sub(r"[^a-z0-9]+", "_", value.strip().lower()).strip("_")
 
 
 def _first(data: dict[str, Any], *keys: str) -> Any:
@@ -167,14 +177,31 @@ class GarminLiveTrackSource(RunSource):
     # -------------------------------------------------------------- handlers
 
     def _matches_prefix(self, data: dict[str, Any]) -> bool:
-        """Filter events when several LiveTrack sessions are configured."""
+        """Filter events when several LiveTrack people are configured.
+
+        The monitor identifies the subject by ``person_id`` and ``person_name``;
+        the configured prefix is the entity prefix, which is usually the first
+        name while the event carries the full one. So both sides are normalised
+        and a leading-word match counts: prefix ``michiel`` matches person name
+        ``Michiel Wouters``.
+        """
         if not self.prefix:
             return True
-        for key in ("prefix", "person", "name", "entry_id"):
-            value = data.get(key)
-            if isinstance(value, str) and value:
-                return value == self.prefix
-        return True
+
+        wanted = _normalise_identity(self.prefix)
+        candidates = [
+            _normalise_identity(str(data[key]))
+            for key in IDENTITY_KEYS
+            if isinstance(data.get(key), str) and str(data[key]).strip()
+        ]
+        if not candidates:
+            # Nothing in the payload says who it is about, so there is nothing
+            # to filter on. Dropping it would break the single-person setup.
+            return True
+        return any(
+            candidate == wanted or candidate.startswith(f"{wanted}_")
+            for candidate in candidates
+        )
 
     @callback
     def _handle_started(self, event: Event) -> None:

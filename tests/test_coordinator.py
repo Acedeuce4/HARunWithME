@@ -434,3 +434,74 @@ async def test_garmin_activity_start_event_starts_a_run(hass: HomeAssistant) -> 
     )
     await hass.async_block_till_done()
     assert coordinator.data.heart_rate == 152
+
+
+async def test_garmin_events_are_filtered_by_person(hass: HomeAssistant) -> None:
+    """With several people tracked, only this runner's events count.
+
+    The monitor identifies the subject with person_id and person_name, and the
+    configured prefix is the entity prefix — usually a first name against the
+    event's full name — so a leading-word match has to count.
+    """
+    from custom_components.run_with_me.const import (
+        CONF_GARMIN_ENABLED,
+        CONF_GARMIN_PREFIX,
+        CONF_WATCH_AUTO_START,
+        GARMIN_EVENT_STARTED,
+    )
+
+    coordinator = await setup_entry(
+        hass,
+        build_entry(
+            **{
+                CONF_GARMIN_ENABLED: True,
+                CONF_WATCH_AUTO_START: True,
+                CONF_GARMIN_PREFIX: "michiel",
+            }
+        ),
+    )
+
+    hass.bus.async_fire(
+        GARMIN_EVENT_STARTED,
+        {"person_id": "sofie", "person_name": "Sofie Janssens"},
+    )
+    await hass.async_block_till_done()
+    assert coordinator.data.status is RunStatus.IDLE, "someone else's run"
+
+    hass.bus.async_fire(
+        GARMIN_EVENT_STARTED,
+        {"person_id": "michiel_w", "person_name": "Michiel Wouters"},
+    )
+    await hass.async_block_till_done()
+    assert coordinator.data.status is RunStatus.ACTIVE
+
+
+async def test_garmin_events_without_an_identity_still_count(
+    hass: HomeAssistant,
+) -> None:
+    """A payload that says nothing about who it is for is not dropped.
+
+    The event shape is not a published contract, and the single-person setup
+    is the common one; refusing an unlabelled event would break it.
+    """
+    from custom_components.run_with_me.const import (
+        CONF_GARMIN_ENABLED,
+        CONF_GARMIN_PREFIX,
+        CONF_WATCH_AUTO_START,
+        GARMIN_EVENT_STARTED,
+    )
+
+    coordinator = await setup_entry(
+        hass,
+        build_entry(
+            **{
+                CONF_GARMIN_ENABLED: True,
+                CONF_WATCH_AUTO_START: True,
+                CONF_GARMIN_PREFIX: "michiel",
+            }
+        ),
+    )
+
+    hass.bus.async_fire(GARMIN_EVENT_STARTED, {"activity_type": "running"})
+    await hass.async_block_till_done()
+    assert coordinator.data.status is RunStatus.ACTIVE
