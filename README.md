@@ -86,16 +86,52 @@ are the ones with a finish line. Pausing, stalling and finishing recolour it.
 
 ## Installation
 
-### HACS (recommended)
+### HACS
 
 1. HACS → three-dot menu → **Custom repositories**.
-2. Add this repository's URL, category **Integration**.
+2. Repository: `https://github.com/Acedeuce4/HARunWithME`, category
+   **Integration**. Paste the URL rather than typing it, and make sure the
+   category is right — HACS reports a confusing error when a repository is
+   added under the wrong one.
 3. Install **RunWithMe**, then restart Home Assistant.
 
 ### Manual
 
-Copy `custom_components/run_with_me` into your `config/custom_components/`
-directory and restart Home Assistant.
+Nothing here needs HACS. One directory has to end up in the right place:
+
+```
+config/
+└── custom_components/
+    └── run_with_me/          <- this
+        ├── __init__.py
+        ├── manifest.json
+        └── ...
+```
+
+1. Download the repository: green **Code** button → **Download ZIP**, or
+   `https://github.com/Acedeuce4/HARunWithME/archive/refs/heads/main.zip`.
+2. Unzip it. Inside you want the `custom_components/run_with_me` folder — the
+   one containing `manifest.json`, not its parents.
+3. Copy that whole folder into `config/custom_components/` on your Home
+   Assistant instance, creating `custom_components` if it is not there. Getting
+   at `config/` depends on your install:
+   - **Home Assistant OS / Supervised** — the *Samba share*, *Studio Code
+     Server* or *Advanced SSH & Web Terminal* add-on. With Samba, `config` is a
+     network share; with the terminal, `cd /config`.
+   - **Container / Core** — it is the directory you already mount or pass as
+     the config path.
+4. **Restart Home Assistant** (Developer tools → **Restart**). The integration
+   is only picked up on a restart, not a reload.
+5. Settings → Devices & services → **Add integration** → search `RunWithMe`.
+
+If it does not appear in that list, the files are in the wrong place. Check that
+`config/custom_components/run_with_me/manifest.json` exists — a common slip is
+ending up with `custom_components/HARunWithME-main/custom_components/run_with_me`
+— and look in **Settings → System → Logs** for `run_with_me`.
+
+Updating later means replacing that folder with a newer copy and restarting
+again. `gpxpy`, the one dependency, is installed by Home Assistant on first
+load, so the machine needs internet access the first time.
 
 ## Setup
 
